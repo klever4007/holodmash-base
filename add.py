@@ -29,16 +29,18 @@ HTML_GAME = """
   }
   #menuOverlay {
     position: absolute; top: 0; left: 0; width: 1140px; height: 580px;
-    background: rgba(9, 10, 15, 0.92); border-radius: 14px;
+    background: rgba(9, 10, 15, 0.94); border-radius: 14px;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
   }
-  .title { font-size: 32px; font-weight: 900; color: #FFD700; margin-bottom: 8px; letter-spacing: 1px; }
-  .sub { font-size: 15px; color: #94A3B8; margin-bottom: 22px; }
-  #nameInput {
-    padding: 12px 18px; font-size: 16px; border-radius: 10px;
+  .title { font-size: 30px; font-weight: 900; color: #FFD700; margin-bottom: 6px; letter-spacing: 1px; }
+  .sub { font-size: 14px; color: #94A3B8; margin-bottom: 18px; }
+  .inputs-row { display: flex; gap: 14px; margin-bottom: 20px; }
+  .inp {
+    padding: 12px 16px; font-size: 16px; border-radius: 10px;
     border: 2px solid #3B82F6; background: #131620; color: #FFF;
-    width: 280px; text-align: center; margin-bottom: 22px; outline: none;
+    width: 230px; text-align: center; outline: none; font-weight: bold;
   }
+  .inp-room { border-color: #FFD700; color: #FFD700; }
   .cards { display: flex; gap: 18px; }
   .card {
     width: 240px; padding: 18px; border-radius: 12px; background: #141824;
@@ -53,34 +55,39 @@ HTML_GAME = """
 <div id="wrap">
   <canvas id="game" width="1140" height="580" tabindex="0"></canvas>
   <div id="menuOverlay">
-    <div class="title">🐉 D&D 2D ONLINE: ТРОН МАЛКОРА</div>
-    <div class="sub">Введи уникальное имя и нажми на класс — управление WASD заработает сразу</div>
-    <input id="nameInput" type="text" placeholder="Твое имя (например: Рустам)" maxlength="14" />
+    <div class="title">🐉 D&D 2D LOBBY: ТРОН МАЛКОРА</div>
+    <div class="sub">Введи имя и ОДИНАКОВЫЙ код комнаты с другом, затем выбери класс</div>
+    <div class="inputs-row">
+      <input id="nameInput" class="inp" type="text" placeholder="Твое имя (Рустам)" maxlength="14" />
+      <input id="roomInput" class="inp inp-room" type="text" value="777" placeholder="Код комнаты (777)" maxlength="10" />
+    </div>
     <div class="cards">
-      <div class="card" style="border-color:#3B82F6" onclick="joinGame('warrior')">
+      <div class="card" style="border-color:#3B82F6" onclick="joinLobby('warrior')">
         <h3 style="color:#3B82F6">🛡️ ВОИН</h3>
         <p>42 HP • Броня (КБ) 16<br>Оружие: Двуручный меч (1d8+3)<br><b>[SPACE] Вихрь клинка</b> по всем вокруг</p>
       </div>
-      <div class="card" style="border-color:#10B981" onclick="joinGame('rogue')">
+      <div class="card" style="border-color:#10B981" onclick="joinLobby('rogue')">
         <h3 style="color:#10B981">🗡️ ПЛУТ</h3>
         <p>30 HP • Броня (КБ) 14<br>Оружие: Парные клинки (Крит 19-20)<br><b>[SPACE] Теневой удар</b> (двойной урон)</p>
       </div>
-      <div class="card" style="border-color:#8B5CF6" onclick="joinGame('mage')">
+      <div class="card" style="border-color:#8B5CF6" onclick="joinLobby('mage')">
         <h3 style="color:#8B5CF6">🔮 МАГ</h3>
         <p>26 HP • Броня (КБ) 12<br>Оружие: Посох пламени (4 маны)<br><b>[SPACE] Огненный шар</b> по площади</p>
       </div>
     </div>
   </div>
 </div>
+
 <script>
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 const TILE = 48;
 const GRID_W = 16, GRID_H = 11;
 
-let netStatus = "🟡 Загрузка сети...";
+let netStatus = "🟡 Ожидание входа...";
 let client = null;
-const TOPIC_BASE = "holodmash_dnd_ultra_room_v2";
+let roomCode = "777";
+let topicBase = "";
 
 let me = null;
 let remotePlayers = {};
@@ -90,7 +97,7 @@ let effects = [];
 let particles = [];
 let shake = 0;
 let tick = 0;
-let logs = ["Добро пожаловать! WASD — ход/атака, SPACE — навык, H — зелье."];
+let logs = ["Введи код комнаты и выбери героя."];
 
 function addLog(msg) {
   logs.push(msg);
@@ -160,82 +167,9 @@ function generateWorld(floor) {
   }
   return { floor, grid, entities, ver: Date.now() };
 }
-function startMqtt() {
-  try {
-    const brokerUrl = "wss://" + "broker.emqx.io" + ":8084/mqtt";
-    client = window.mqtt.connect(brokerUrl);
-    client.on("connect", () => {
-      netStatus = "🟢 ОНЛАЙН (Сеть активна)";
-      client.subscribe(TOPIC_BASE + "/world");
-      client.subscribe(TOPIC_BASE + "/players/#");
-      client.subscribe(TOPIC_BASE + "/events");
-      setTimeout(() => {
-        if (!world) {
-          world = generateWorld(1);
-          publishWorld();
-        }
-        if (me) publishMe();
-      }, 800);
-    });
-    client.on("message", (topic, payload) => {
-      const data = JSON.parse(payload.toString());
-      if (topic === TOPIC_BASE + "/world") {
-        if (!world || data.ver >= world.ver) {
-          world = data;
-          if (me && world.grid[me.y][me.x] === 1) placePlayerFree();
-        }
-      } else if (topic.startsWith(TOPIC_BASE + "/players/")) {
-        if (!me || data.name !== me.name) {
-          remotePlayers[data.name] = data;
-        }
-      } else if (topic === TOPIC_BASE + "/events") {
-        if (!me || data.sender !== me.name) {
-          addLog(data.log);
-          if (data.fx) spawnFx(data.fx.x, data.fx.y, data.fx.color, 45, 0);
-          if (data.flt) spawnFloat(data.flt.text, data.flt.x, data.flt.y, data.flt.color);
-        }
-      }
-    });
-    client.on("error", () => { netStatus = "🟠 Автономный режим"; });
-  } catch (e) {
-    netStatus = "🟠 Автономный режим";
-  }
-  if (!world) world = generateWorld(1);
-}
-
-function initNetwork() {
-  const s = document.createElement("script");
-  s.src = "https://" + "unpkg.com" + "/mqtt/dist/mqtt.min.js";
-  s.onload = () => startMqtt();
-  s.onerror = () => {
-    netStatus = "🟠 Автономный режим";
-    if (!world) world = generateWorld(1);
-  };
-  document.head.appendChild(s);
-}
-
-function publishWorld() {
-  if (!world) return;
-  world.ver = Date.now();
-  if (client && client.connected) {
-    client.publish(TOPIC_BASE + "/world", JSON.stringify(world), { retain: true });
-  }
-}
-
-function publishMe() {
-  if (!me || !client || !client.connected) return;
-  me.ts = Date.now();
-  client.publish(TOPIC_BASE + "/players/" + me.name, JSON.stringify(me), { retain: true });
-}
-
-function broadcastEvent(log, fx = null, flt = null) {
-  addLog(log);
-  if (client && client.connected && me) {
-    client.publish(TOPIC_BASE + "/events", JSON.stringify({ sender: me.name, log, fx, flt }));
-  }
-}
 
 function placePlayerFree() {
+  if (!world || !me) return;
   const free = [];
   for (let y = 0; y < GRID_H; y++) {
     for (let x = 0; x < GRID_W; x++) if (world.grid[y][x] === 0) free.push([x, y]);
@@ -244,9 +178,96 @@ function placePlayerFree() {
   me.x = px; me.y = py;
 }
 
-function joinGame(cls) {
-  const raw = document.getElementById("nameInput").value.trim();
-  const name = raw || ("Герой_" + Math.floor(100 + Math.random() * 899));
+function connectToRoom() {
+  netStatus = "🟡 Поиск комнаты " + roomCode + "...";
+  const brokerUrl = "wss://" + "broker.emqx.io" + ":8084/mqtt";
+  client = window.mqtt.connect(brokerUrl);
+
+  client.on("connect", () => {
+    netStatus = "🟢 КОМНАТА " + roomCode;
+    client.subscribe(topicBase + "/world");
+    client.subscribe(topicBase + "/players/#");
+    client.subscribe(topicBase + "/events");
+    client.publish(topicBase + "/req_world", me.name);
+
+    setTimeout(() => {
+      if (!world) {
+        world = generateWorld(1);
+        placePlayerFree();
+        publishWorld();
+        publishMe();
+        broadcastEvent("👑 " + me.name + " создал комнату #" + roomCode + "!");
+      }
+    }, 1500);
+  });
+
+  client.on("message", (topic, payload) => {
+    const raw = payload.toString();
+    if (topic === topicBase + "/req_world") {
+      if (world && raw !== me.name) {
+        publishWorld();
+        publishMe();
+      }
+      return;
+    }
+    const data = JSON.parse(raw);
+    if (topic === topicBase + "/world") {
+      const firstSync = !world;
+      if (!world || data.ver >= world.ver) {
+        world = data;
+        if (firstSync || (me && world.grid[me.y][me.x] === 1)) {
+          placePlayerFree();
+          publishMe();
+          if (firstSync) broadcastEvent("✨ " + me.name + " вошел в комнату #" + roomCode + "!");
+        }
+      }
+    } else if (topic.startsWith(topicBase + "/players/")) {
+      if (me && data.name !== me.name) {
+        remotePlayers[data.name] = data;
+      }
+    } else if (topic === topicBase + "/events") {
+      if (me && data.sender !== me.name) {
+        addLog(data.log);
+        if (data.fx) spawnFx(data.fx.x, data.fx.y, data.fx.color, 45, 0);
+        if (data.flt) spawnFloat(data.flt.text, data.flt.x, data.flt.y, data.flt.color);
+      }
+    }
+  });
+
+  client.on("error", () => {
+    netStatus = "🟠 Автономный режим";
+    if (!world) { world = generateWorld(1); placePlayerFree(); }
+  });
+}
+
+function publishWorld() {
+  if (!world) return;
+  world.ver = Date.now();
+  if (client && client.connected) {
+    client.publish(topicBase + "/world", JSON.stringify(world), { retain: true });
+  }
+}
+
+function publishMe() {
+  if (!me || !client || !client.connected) return;
+  me.ts = Date.now();
+  client.publish(topicBase + "/players/" + me.name, JSON.stringify(me), { retain: true });
+}
+
+function broadcastEvent(log, fx = null, flt = null) {
+  addLog(log);
+  if (client && client.connected && me) {
+    client.publish(topicBase + "/events", JSON.stringify({ sender: me.name, log, fx, flt }));
+  }
+}
+
+function joinLobby(cls) {
+  const rawName = document.getElementById("nameInput").value.trim();
+  const rawRoom = document.getElementById("roomInput").value.trim();
+  const name = rawName || ("Герой_" + Math.floor(100 + Math.random() * 899));
+  roomCode = rawRoom || "777";
+  topicBase = "holodmash_dnd_lobby_" + roomCode;
+
   document.getElementById("menuOverlay").style.display = "none";
   canvas.focus();
 
@@ -257,10 +278,22 @@ function joinGame(cls) {
   } else {
     me = { name, cls, x: 2, y: 2, hp: 26, maxHp: 26, ac: 12, atk: 5, die: 10, mana: 4, maxMana: 4, potions: 2, gold: 30 };
   }
-  placePlayerFree();
-  publishMe();
-  broadcastEvent("✨ " + me.name + " вступил в подземелье!");
+
+  if (window.mqtt) {
+    connectToRoom();
+  } else {
+    const s = document.createElement("script");
+    s.src = "https://" + "unpkg.com" + "/mqtt/dist/mqtt.min.js";
+    s.onload = () => connectToRoom();
+    s.onerror = () => {
+      netStatus = "🟠 Автономный режим";
+      world = generateWorld(1);
+      placePlayerFree();
+    };
+    document.head.appendChild(s);
+  }
 }
+
 function enemiesTurn() {
   if (!me || 0 >= me.hp || !world) return;
   for (const ent of world.entities) {
@@ -357,6 +390,7 @@ function handleMove(dx, dy) {
     publishMe();
   }
 }
+
 function useSkill() {
   if (!me || 0 >= me.hp || !world) return;
   if (0 >= me.mana) { addLog("❌ Нет энергии для спецприема!"); return; }
@@ -382,7 +416,7 @@ function useSkill() {
 }
 
 window.addEventListener("keydown", (e) => {
-  if (!me) return;
+  if (!me || !world) return;
   const k = e.key.toLowerCase();
   if (0 >= me.hp && (k === "r" || k === "к")) {
     me.hp = me.maxHp; me.mana = me.maxMana; placePlayerFree(); publishMe(); return;
@@ -406,7 +440,13 @@ window.addEventListener("keydown", (e) => {
   else if (k === "1" && me.gold >= 20) { me.gold -= 20; me.potions++; addLog("🧪 Куплено зелье!"); publishMe(); }
   else if (k === "2" && me.gold >= 40) { me.gold -= 40; me.die += 2; addLog("⚔️ Оружие усилено (+2 урона)!"); publishMe(); }
   else if (k === "3" && me.gold >= 45) { me.gold -= 45; me.ac += 1; addLog("🛡️ Броня укреплена (+1 КБ)!"); publishMe(); }
-  else if (k === "n" || k === "т") { world = generateWorld(1); placePlayerFree(); publishWorld(); publishMe(); }
+  else if (k === "n" || k === "т") {
+    world = generateWorld(1);
+    placePlayerFree();
+    publishWorld();
+    publishMe();
+    broadcastEvent("🔄 " + me.name + " перезапустил карту комнаты #" + roomCode + "!");
+  }
 });
 
 function drawEntity(type, x, y, hp, maxHp, label, isMe, ox, oy) {
@@ -459,6 +499,7 @@ function drawEntity(type, x, y, hp, maxHp, label, isMe, ox, oy) {
     ctx.fillText(label, cx, py - 6);
   }
 }
+
 function loop() {
   tick++;
   if (shake > 0) shake--;
@@ -492,14 +533,17 @@ function loop() {
         drawEntity(ent.type, ent.x, ent.y, ent.hp, ent.maxHp, ent.type === "boss" ? "МАЛКОР" : "", false, ox, oy);
       }
     }
+  } else if (me) {
+    ctx.fillStyle = "#FFD700"; ctx.font = "bold 20px Arial"; ctx.textAlign = "center";
+    ctx.fillText("Синхронизация карты комнаты #" + roomCode + "...", 397, 290);
   }
 
   for (const [nm, pl] of Object.entries(remotePlayers)) {
-    if (20000 > Date.now() - pl.ts && pl.hp > 0) {
+    if (25000 > Date.now() - pl.ts && pl.hp > 0) {
       drawEntity(pl.cls, pl.x, pl.y, pl.hp, pl.maxHp, nm, false, ox, oy);
     }
   }
-  if (me && me.hp > 0) drawEntity(me.cls, me.x, me.y, me.hp, me.maxHp, me.name, true, ox, oy);
+  if (me && me.hp > 0 && world) drawEntity(me.cls, me.x, me.y, me.hp, me.maxHp, me.name, true, ox, oy);
 
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
@@ -544,7 +588,7 @@ function loop() {
 
   ctx.fillStyle = "#94A3B8"; ctx.font = "12px Arial";
   ctx.fillText("[WASD] Ход/Атака   [SPACE] Спецприем", hx + 16, 160);
-  ctx.fillText("[H] Зелье   [N] Новый мир", hx + 16, 180);
+  ctx.fillText("[H] Зелье   [N] Сброс карты комнаты", hx + 16, 180);
   ctx.fillStyle = "#4ADE80";
   ctx.fillText("ЛАВКА: Зелье(20G) Меч(40G) Броня(45G)", hx + 16, 205);
 
@@ -569,7 +613,6 @@ setInterval(() => {
   if (me && client && client.connected) publishMe();
 }, 2000);
 
-initNetwork();
 loop();
 </script>
 </body>
@@ -577,3 +620,4 @@ loop();
 """
 
 components.html(HTML_GAME, height=600)
+
