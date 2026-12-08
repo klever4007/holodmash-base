@@ -1,7 +1,54 @@
 import streamlit as st
 import streamlit.components.v1 as components
+import json
+import random
+import time
 
 st.set_page_config(page_title="D&D 2D ULTRA | Holodmash", page_icon="🐉", layout="wide")
+
+@st.cache_resource
+def get_rooms():
+    return {}
+
+rooms = get_rooms()
+
+# Обработка фоновой синхронизации от JS без перезагрузки страницы
+qp = st.query_params
+if "sync" in qp:
+    try:
+        payload = json.loads(qp["sync"])
+        rcode = str(payload.get("room", "777"))
+        pname = str(payload.get("name", ""))
+        now = time.time()
+
+        if rcode not in rooms or payload.get("reset"):
+            rooms[rcode] = {"world": None, "players": {}, "events": []}
+
+        rm = rooms[rcode]
+        if payload.get("world") and (rm["world"] is None or payload["world"]["ver"] >= rm["world"]["ver"]):
+            rm["world"] = payload["world"]
+
+        if payload.get("me") and pname:
+            me_data = payload["me"]
+            me_data["ts"] = now
+            rm["players"][pname] = me_data
+
+        if payload.get("event"):
+            ev = payload["event"]
+            ev["id"] = f"{now}_{random.randint(1000, 9999)}"
+            rm["events"].append(ev)
+            if len(rm["events"]) > 15:
+                rm["events"].pop(0)
+
+        # Очистка вышедших игроков (старше 25 сек)
+        rm["players"] = {k: v for k, v in rm["players"].items() if 25 > now - v.get("ts", 0)}
+
+        resp = {"ok": True, "world": rm["world"], "players": rm["players"], "events": rm["events"]}
+    except Exception as e:
+        resp = {"ok": False, "err": str(e)}
+
+    st.markdown(f"<div id='sync-json'>{json.dumps(resp)}</div>", unsafe_allow_html=True)
+    st.stop()
 
 st.markdown("""
     <style>
@@ -9,7 +56,6 @@ st.markdown("""
     header, footer { visibility: hidden; }
     </style>
 """, unsafe_allow_html=True)
-
 HTML_GAME = """
 <!DOCTYPE html>
 <html lang="ru">
@@ -77,7 +123,6 @@ HTML_GAME = """
     </div>
   </div>
 </div>
-
 <script>
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -85,13 +130,15 @@ const TILE = 48;
 const GRID_W = 16, GRID_H = 11;
 
 let netStatus = "🟡 Ожидание входа...";
-let client = null;
 let roomCode = "777";
-let topicBase = "";
-
 let me = null;
 let remotePlayers = {};
 let world = null;
+let worldDirty = false;
+let pendingEvent = null;
+let pendingReset = false;
+let seenEvents = new Set();
+
 let floaters = [];
 let effects = [];
 let particles = [];
@@ -177,88 +224,77 @@ function placePlayerFree() {
   const [px, py] = free[Math.floor(Math.random() * free.length)];
   me.x = px; me.y = py;
 }
+async function syncWithServer() {
+  if (!me) return;
+  try {
+    const payload = {
+      room: roomCode,
+      name: me.name,
+      me: me,
+      world: worldDirty ? world : null,
+      event: pendingEvent,
+      reset: pendingReset
+    };
+    worldDirty = false;
+    pendingEvent = null;
+    pendingReset = false;
 
-function connectToRoom() {
-  netStatus = "🟡 Поиск комнаты " + roomCode + "...";
-  const brokerUrl = "wss://" + "broker.emqx.io" + ":8084/mqtt";
-  client = window.mqtt.connect(brokerUrl);
+    const baseUrl = window.parent.location.origin + window.parent.location.pathname;
+    const res = await fetch(baseUrl + "?sync=" + encodeURIComponent(JSON.stringify(payload)));
+    const html = await res.text();
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const el = doc.getElementById("sync-json");
+    if (!el) return;
 
-  client.on("connect", () => {
-    netStatus = "🟢 КОМНАТА " + roomCode;
-    client.subscribe(topicBase + "/world");
-    client.subscribe(topicBase + "/players/#");
-    client.subscribe(topicBase + "/events");
-    client.publish(topicBase + "/req_world", me.name);
-
-    setTimeout(() => {
-      if (!world) {
+    const data = JSON.parse(el.textContent);
+    if (data.ok) {
+      netStatus = "🟢 КОМНАТА #" + roomCode + " (" + Object.keys(data.players).length + " игр.)";
+      if (data.world) {
+        const isFirst = !world;
+        if (!world || data.world.ver >= world.ver) {
+          world = data.world;
+          if (isFirst || world.grid[me.y][me.x] === 1) {
+            placePlayerFree();
+          }
+        }
+      } else if (!world) {
         world = generateWorld(1);
         placePlayerFree();
-        publishWorld();
-        publishMe();
-        broadcastEvent("👑 " + me.name + " создал комнату #" + roomCode + "!");
+        worldDirty = true;
+        pendingEvent = { sender: me.name, log: "👑 " + me.name + " создал комнату #" + roomCode + "!" };
       }
-    }, 1500);
-  });
 
-  client.on("message", (topic, payload) => {
-    const raw = payload.toString();
-    if (topic === topicBase + "/req_world") {
-      if (world && raw !== me.name) {
-        publishWorld();
-        publishMe();
+      remotePlayers = {};
+      for (const [k, v] of Object.entries(data.players)) {
+        if (k !== me.name) remotePlayers[k] = v;
       }
-      return;
-    }
-    const data = JSON.parse(raw);
-    if (topic === topicBase + "/world") {
-      const firstSync = !world;
-      if (!world || data.ver >= world.ver) {
-        world = data;
-        if (firstSync || (me && world.grid[me.y][me.x] === 1)) {
-          placePlayerFree();
-          publishMe();
-          if (firstSync) broadcastEvent("✨ " + me.name + " вошел в комнату #" + roomCode + "!");
+
+      for (const ev of data.events) {
+        if (!seenEvents.has(ev.id)) {
+          seenEvents.add(ev.id);
+          if (ev.sender !== me.name) {
+            addLog(ev.log);
+            if (ev.fx) spawnFx(ev.fx.x, ev.fx.y, ev.fx.color, 45, 0);
+            if (ev.flt) spawnFloat(ev.flt.text, ev.flt.x, ev.flt.y, ev.flt.color);
+          }
         }
       }
-    } else if (topic.startsWith(topicBase + "/players/")) {
-      if (me && data.name !== me.name) {
-        remotePlayers[data.name] = data;
-      }
-    } else if (topic === topicBase + "/events") {
-      if (me && data.sender !== me.name) {
-        addLog(data.log);
-        if (data.fx) spawnFx(data.fx.x, data.fx.y, data.fx.color, 45, 0);
-        if (data.flt) spawnFloat(data.flt.text, data.flt.x, data.flt.y, data.flt.color);
-      }
     }
-  });
-
-  client.on("error", () => {
-    netStatus = "🟠 Автономный режим";
-    if (!world) { world = generateWorld(1); placePlayerFree(); }
-  });
-}
-
-function publishWorld() {
-  if (!world) return;
-  world.ver = Date.now();
-  if (client && client.connected) {
-    client.publish(topicBase + "/world", JSON.stringify(world), { retain: true });
+  } catch (e) {
+    netStatus = "🟡 Синхронизация...";
   }
 }
 
-function publishMe() {
-  if (!me || !client || !client.connected) return;
-  me.ts = Date.now();
-  client.publish(topicBase + "/players/" + me.name, JSON.stringify(me), { retain: true });
-}
-
-function broadcastEvent(log, fx = null, flt = null) {
-  addLog(log);
-  if (client && client.connected && me) {
-    client.publish(topicBase + "/events", JSON.stringify({ sender: me.name, log, fx, flt }));
+function triggerSync(log = null, fx = null, flt = null, dirty = true) {
+  if (dirty && world) {
+    world.ver = Date.now();
+    worldDirty = true;
   }
+  if (log) {
+    addLog(log);
+    pendingEvent = { sender: me.name, log, fx, flt };
+  }
+  syncWithServer();
 }
 
 function joinLobby(cls) {
@@ -266,7 +302,6 @@ function joinLobby(cls) {
   const rawRoom = document.getElementById("roomInput").value.trim();
   const name = rawName || ("Герой_" + Math.floor(100 + Math.random() * 899));
   roomCode = rawRoom || "777";
-  topicBase = "holodmash_dnd_lobby_" + roomCode;
 
   document.getElementById("menuOverlay").style.display = "none";
   canvas.focus();
@@ -278,22 +313,9 @@ function joinLobby(cls) {
   } else {
     me = { name, cls, x: 2, y: 2, hp: 26, maxHp: 26, ac: 12, atk: 5, die: 10, mana: 4, maxMana: 4, potions: 2, gold: 30 };
   }
-
-  if (window.mqtt) {
-    connectToRoom();
-  } else {
-    const s = document.createElement("script");
-    s.src = "https://" + "unpkg.com" + "/mqtt/dist/mqtt.min.js";
-    s.onload = () => connectToRoom();
-    s.onerror = () => {
-      netStatus = "🟠 Автономный режим";
-      world = generateWorld(1);
-      placePlayerFree();
-    };
-    document.head.appendChild(s);
-  }
+  netStatus = "🟡 Вход в комнату #" + roomCode + "...";
+  syncWithServer();
 }
-
 function enemiesTurn() {
   if (!me || 0 >= me.hp || !world) return;
   for (const ent of world.entities) {
@@ -308,7 +330,7 @@ function enemiesTurn() {
         me.hp = Math.max(0, me.hp - dmg);
         spawnFx(me.x, me.y, "#EF4444", 36, 5);
         spawnFloat("-" + dmg + " HP", me.x, me.y, "#EF4444");
-        broadcastEvent("👹 " + ent.name + " [" + d20 + "+" + ent.atk + "=" + tot + "] бьет " + me.name + ": -" + dmg + " HP!");
+        triggerSync("👹 " + ent.name + " [" + d20 + "+" + ent.atk + "=" + tot + "] бьет " + me.name + ": -" + dmg + " HP!");
       } else {
         spawnFloat("Уклон!", me.x, me.y, "#94A3B8");
       }
@@ -335,8 +357,7 @@ function handleMove(dx, dy) {
   if (!target) {
     me.x = nx; me.y = ny;
     enemiesTurn();
-    publishWorld();
-    publishMe();
+    triggerSync();
   } else if (target.type === "chest") {
     world.entities = world.entities.filter(e => e.id !== target.id);
     me.x = nx; me.y = ny;
@@ -344,10 +365,8 @@ function handleMove(dx, dy) {
     me.gold += loot; me.die += 2;
     spawnFx(me.x, me.y, "#FFD700", 42, 3);
     spawnFloat("+" + loot + "G | Урон+!", me.x, me.y, "#FFD700");
-    broadcastEvent("📦 " + me.name + " открыл сундук: +" + loot + "G и улучшение оружия!");
     enemiesTurn();
-    publishWorld();
-    publishMe();
+    triggerSync("📦 " + me.name + " открыл сундук: +" + loot + "G и улучшение оружия!");
   } else if (target.type === "exit") {
     const nextFloor = world.floor + 1;
     world = generateWorld(nextFloor);
@@ -355,9 +374,7 @@ function handleMove(dx, dy) {
     me.hp = Math.min(me.maxHp, me.hp + 15);
     me.mana = me.maxMana;
     spawnFx(me.x, me.y, "#38BDF8", 60, 4);
-    broadcastEvent("🌀 " + me.name + " открыл портал на ЭТАЖ " + nextFloor + "!");
-    publishWorld();
-    publishMe();
+    triggerSync("🌀 " + me.name + " открыл портал на ЭТАЖ " + nextFloor + "!");
   } else {
     const d20 = 1 + Math.floor(Math.random() * 20);
     const tot = d20 + me.atk;
@@ -380,14 +397,14 @@ function handleMove(dx, dy) {
         me.gold += rew;
         logStr = "🏆 " + me.name + " убил " + target.name + " (+" + rew + "G)!";
       }
-      broadcastEvent(logStr, { x: target.x, y: target.y, color: "#FFD700" });
+      enemiesTurn();
+      triggerSync(logStr, { x: target.x, y: target.y, color: "#FFD700" });
     } else {
       spawnFloat("Промах!", target.x, target.y, "#94A3B8");
       addLog("🛡️ Промах [" + d20 + "+" + me.atk + "=" + tot + " vs КБ " + target.ac + "]");
+      enemiesTurn();
+      triggerSync();
     }
-    enemiesTurn();
-    publishWorld();
-    publishMe();
   }
 }
 
@@ -409,17 +426,14 @@ function useSkill() {
       }
     }
   }
-  broadcastEvent(hit ? ("🔥 " + me.name + " накрыл врагов спецприемом!") : ("💨 " + me.name + " применил спецприем впустую."));
   enemiesTurn();
-  publishWorld();
-  publishMe();
+  triggerSync(hit ? ("🔥 " + me.name + " накрыл врагов спецприемом!") : ("💨 " + me.name + " применил спецприем впустую."));
 }
-
 window.addEventListener("keydown", (e) => {
   if (!me || !world) return;
   const k = e.key.toLowerCase();
   if (0 >= me.hp && (k === "r" || k === "к")) {
-    me.hp = me.maxHp; me.mana = me.maxMana; placePlayerFree(); publishMe(); return;
+    me.hp = me.maxHp; me.mana = me.maxMana; placePlayerFree(); triggerSync(null, null, null, false); return;
   }
   if (k === "w" || k === "arrowup" || k === "ц") { e.preventDefault(); handleMove(0, -1); }
   else if (k === "s" || k === "arrowdown" || k === "ы") { e.preventDefault(); handleMove(0, 1); }
@@ -433,19 +447,18 @@ window.addEventListener("keydown", (e) => {
       me.hp = Math.min(me.maxHp, me.hp + h);
       spawnFx(me.x, me.y, "#4ADE80", 40, 0);
       spawnFloat("+" + h + " HP", me.x, me.y, "#4ADE80");
-      broadcastEvent("🧪 " + me.name + " выпил зелье: +" + h + " HP");
-      enemiesTurn(); publishWorld(); publishMe();
+      enemiesTurn();
+      triggerSync("🧪 " + me.name + " выпил зелье: +" + h + " HP");
     }
   }
-  else if (k === "1" && me.gold >= 20) { me.gold -= 20; me.potions++; addLog("🧪 Куплено зелье!"); publishMe(); }
-  else if (k === "2" && me.gold >= 40) { me.gold -= 40; me.die += 2; addLog("⚔️ Оружие усилено (+2 урона)!"); publishMe(); }
-  else if (k === "3" && me.gold >= 45) { me.gold -= 45; me.ac += 1; addLog("🛡️ Броня укреплена (+1 КБ)!"); publishMe(); }
+  else if (k === "1" && me.gold >= 20) { me.gold -= 20; me.potions++; addLog("🧪 Куплено зелье!"); triggerSync(null, null, null, false); }
+  else if (k === "2" && me.gold >= 40) { me.gold -= 40; me.die += 2; addLog("⚔️ Оружие усилено (+2 урона)!"); triggerSync(null, null, null, false); }
+  else if (k === "3" && me.gold >= 45) { me.gold -= 45; me.ac += 1; addLog("🛡️ Броня укреплена (+1 КБ)!"); triggerSync(null, null, null, false); }
   else if (k === "n" || k === "т") {
     world = generateWorld(1);
     placePlayerFree();
-    publishWorld();
-    publishMe();
-    broadcastEvent("🔄 " + me.name + " перезапустил карту комнаты #" + roomCode + "!");
+    pendingReset = true;
+    triggerSync("🔄 " + me.name + " перезапустил карту комнаты #" + roomCode + "!");
   }
 });
 
@@ -535,13 +548,11 @@ function loop() {
     }
   } else if (me) {
     ctx.fillStyle = "#FFD700"; ctx.font = "bold 20px Arial"; ctx.textAlign = "center";
-    ctx.fillText("Синхронизация карты комнаты #" + roomCode + "...", 397, 290);
+    ctx.fillText("Подключение к комнате #" + roomCode + "...", 397, 290);
   }
 
   for (const [nm, pl] of Object.entries(remotePlayers)) {
-    if (25000 > Date.now() - pl.ts && pl.hp > 0) {
-      drawEntity(pl.cls, pl.x, pl.y, pl.hp, pl.maxHp, nm, false, ox, oy);
-    }
+    if (pl.hp > 0) drawEntity(pl.cls, pl.x, pl.y, pl.hp, pl.maxHp, nm, false, ox, oy);
   }
   if (me && me.hp > 0 && world) drawEntity(me.cls, me.x, me.y, me.hp, me.maxHp, me.name, true, ox, oy);
 
@@ -610,8 +621,8 @@ function loop() {
 }
 
 setInterval(() => {
-  if (me && client && client.connected) publishMe();
-}, 2000);
+  if (me) syncWithServer();
+}, 1500);
 
 loop();
 </script>
@@ -620,4 +631,3 @@ loop();
 """
 
 components.html(HTML_GAME, height=600)
-
