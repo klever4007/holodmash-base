@@ -4,7 +4,58 @@ import json
 import random
 import time
 
-st.set_page_config(page_title="D&D 2D ULTRA | Holodmash", page_icon="🐉", layout="wide")
+st.set_page_config(page_title="D&D 2D CO-OP | Holodmash", page_icon="🐉", layout="wide")
+
+GRID_W, GRID_H = 16, 11
+
+def create_server_world(floor_num):
+    grid = [[1 for _ in range(GRID_W)] for _ in range(GRID_H)]
+    rooms = []
+    for _ in range(7):
+        rw, rh = random.randint(3, 5), random.randint(3, 4)
+        rx = random.randint(1, GRID_W - rw - 2)
+        ry = random.randint(1, GRID_H - rh - 2)
+        for y in range(ry, ry + rh):
+            for x in range(rx, rx + rw):
+                grid[y][x] = 0
+        rooms.append((rx + rw // 2, ry + rh // 2))
+
+    for i in range(len(rooms) - 1):
+        x1, y1 = rooms[i]
+        x2, y2 = rooms[i + 1]
+        for x in range(min(x1, x2), max(x1, x2) + 1):
+            grid[y1][x] = 0
+        for y in range(min(y1, y2), max(y1, y2) + 1):
+            grid[y][x2] = 0
+
+    free = [(x, y) for y in range(GRID_H) for x in range(GRID_W) if grid[y][x] == 0]
+    random.shuffle(free)
+
+    entities = []
+    ex, ey = free.pop()
+    if 3 > floor_num:
+        entities.append({"id": "exit", "type": "exit", "name": "Портал", "x": ex, "y": ey, "hp": 1, "maxHp": 1, "ac": 0, "atk": 0, "die": 0})
+    else:
+        entities.append({"id": "boss", "type": "boss", "name": "Дракон Малкор", "x": ex, "y": ey, "hp": 95, "maxHp": 95, "ac": 15, "atk": 6, "die": 10})
+
+    mobs = [
+        ("goblin", "Гоблин", 16 + floor_num * 3, 12, 3, 6),
+        ("skeleton", "Скелет", 22 + floor_num * 4, 13, 4, 8),
+        ("orc", "Орк", 28 + floor_num * 4, 14, 5, 8),
+    ]
+    for i in range(4 + floor_num):
+        if not free:
+            break
+        mx, my = free.pop()
+        tp, nm, hp, ac, atk, die = random.choice(mobs)
+        entities.append({"id": f"m_{i}_{random.randint(100,999)}", "type": tp, "name": nm, "x": mx, "y": my, "hp": hp, "maxHp": hp, "ac": ac, "atk": atk, "die": die})
+
+    for i in range(2):
+        if free:
+            cx, cy = free.pop()
+            entities.append({"id": f"c_{i}", "type": "chest", "name": "Сундук", "x": cx, "y": cy, "hp": 1, "maxHp": 1, "ac": 0, "atk": 0, "die": 0})
+
+    return {"floor": floor_num, "grid": grid, "entities": entities, "ver": time.time()}
 
 @st.cache_resource
 def get_rooms():
@@ -12,22 +63,24 @@ def get_rooms():
 
 rooms = get_rooms()
 
-# Фоновый API-сервер для мгновенного обмена координатами без внешних брокеров
-qp = st.query_params
-if "api" in qp:
+# Прямой обработчик сетевого обмена через query_params
+if "sync" in st.query_params:
     try:
-        req = json.loads(qp["api"])
+        req = json.loads(st.query_params["sync"])
         rcode = str(req.get("room", "1111"))
         pname = str(req.get("name", ""))
         now = time.time()
 
         if rcode not in rooms or req.get("reset"):
-            rooms[rcode] = {"world": None, "players": {}, "events": []}
+            rooms[rcode] = {
+                "world": create_server_world(1),
+                "players": {},
+                "events": []
+            }
 
         rm = rooms[rcode]
-        if req.get("world"):
-            if rm["world"] is None or req["world"]["ver"] >= rm["world"]["ver"]:
-                rm["world"] = req["world"]
+        if req.get("world") and req["world"]["ver"] > rm["world"]["ver"]:
+            rm["world"] = req["world"]
 
         if req.get("me") and pname:
             pdata = req["me"]
@@ -42,11 +95,11 @@ if "api" in qp:
                 rm["events"].pop(0)
 
         rm["players"] = {k: v for k, v in rm["players"].items() if 25 > now - v.get("ts", 0)}
-        out = {"ok": True, "world": rm["world"], "players": rm["players"], "events": rm["events"]}
+        res_data = {"ok": True, "world": rm["world"], "players": rm["players"], "events": rm["events"]}
     except Exception as e:
-        out = {"ok": False, "err": str(e)}
+        res_data = {"ok": False, "err": str(e)}
 
-    st.markdown(f"<script>window.parent.postMessage({json.dumps(out)}, '*');</script><div id='api-res'>{json.dumps(out)}</div>", unsafe_allow_html=True)
+    st.write(f"SYNC_START{json.dumps(res_data)}SYNC_END")
     st.stop()
 
 st.markdown("""
@@ -55,6 +108,7 @@ st.markdown("""
     header, footer { visibility: hidden; }
     </style>
 """, unsafe_allow_html=True)
+
 HTML_GAME = """
 <!DOCTYPE html>
 <html lang="ru">
@@ -101,7 +155,7 @@ HTML_GAME = """
   <canvas id="game" width="1140" height="580" tabindex="0"></canvas>
   <div id="menuOverlay">
     <div class="title">🐉 D&D 2D ULTRA: ТРОН МАЛКОРА</div>
-    <div class="sub">Введи имя и ОДИНАКОВЫЙ код комнаты с другом — управление WASD работает в 60 FPS</div>
+    <div class="sub">Введи РАЗНЫЕ имена и ОДИНАКОВЫЙ код комнаты (например 1111)</div>
     <div class="inputs-row">
       <input id="nameInput" class="inp" type="text" placeholder="Твое имя (Рустам)" maxlength="14" />
       <input id="roomInput" class="inp inp-room" type="text" value="1111" placeholder="Код комнаты (1111)" maxlength="10" />
@@ -122,7 +176,7 @@ HTML_GAME = """
     </div>
   </div>
 </div>
-<iframe id="apiFrame" style="display:none;"></iframe>
+
 <script>
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -139,6 +193,7 @@ let worldDirty = false;
 let pendingEv = null;
 let pendingReset = false;
 let seenEvs = new Set();
+let isSyncing = false;
 
 let floaters = [];
 let effects = [];
@@ -178,7 +233,7 @@ function buildTorches(grid) {
   }
 }
 
-function generateWorld(floor) {
+function generateLocalNextFloor(floor) {
   const grid = Array.from({ length: GRID_H }, () => Array(GRID_W).fill(1));
   const rooms = [];
   for (let i = 0; i < 7; i++) {
@@ -196,13 +251,11 @@ function generateWorld(floor) {
     for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) grid[y1][x] = 0;
     for (let y = Math.min(y1, y2); y <= Math.max(y1, y2); y++) grid[y][x2] = 0;
   }
-
   const free = [];
   for (let y = 0; y < GRID_H; y++) {
     for (let x = 0; x < GRID_W; x++) if (grid[y][x] === 0) free.push([x, y]);
   }
   free.sort(() => Math.random() - 0.5);
-
   const entities = [];
   const [ex, ey] = free.pop();
   if (3 > floor) {
@@ -210,7 +263,6 @@ function generateWorld(floor) {
   } else {
     entities.push({ id: "boss", type: "boss", name: "Дракон Малкор", x: ex, y: ey, hp: 95, maxHp: 95, ac: 15, atk: 6, die: 10 });
   }
-
   const mobTypes = [
     ["goblin", "Гоблин", 16 + floor * 3, 12, 3, 6],
     ["skeleton", "Скелет", 22 + floor * 4, 13, 4, 8],
@@ -225,7 +277,7 @@ function generateWorld(floor) {
     const [cx, cy] = free.pop();
     entities.push({ id: "c_" + i, type: "chest", name: "Сундук", x: cx, y: cy, hp: 1, maxHp: 1, ac: 0, atk: 0, die: 0 });
   }
-  return { floor, grid, entities, ver: Date.now() };
+  return { floor, grid, entities, ver: Date.now() / 1000 };
 }
 
 function placePlayerFree() {
@@ -237,66 +289,77 @@ function placePlayerFree() {
   const [px, py] = free[Math.floor(Math.random() * free.length)];
   me.x = px; me.y = py;
 }
-function sendApiSync() {
-  if (!me) return;
-  const payload = {
-    room: roomCode,
-    name: me.name,
-    me: me,
-    world: worldDirty ? world : null,
-    ev: pendingEv,
-    reset: pendingReset
-  };
-  worldDirty = false;
-  pendingEv = null;
-  pendingReset = false;
 
-  const base = window.parent.location.origin + window.parent.location.pathname;
-  document.getElementById("apiFrame").src = base + "?api=" + encodeURIComponent(JSON.stringify(payload)) + "&t=" + Date.now();
-}
+async function syncServer() {
+  if (!me || isSyncing) return;
+  isSyncing = true;
+  try {
+    const payload = {
+      room: roomCode,
+      name: me.name,
+      me: world ? me : null,
+      world: worldDirty ? world : null,
+      ev: pendingEv,
+      reset: pendingReset
+    };
+    worldDirty = false;
+    pendingEv = null;
+    pendingReset = false;
 
-window.addEventListener("message", (event) => {
-  const data = event.data;
-  if (!data || !data.ok) return;
+    const base = window.parent.location.origin + window.parent.location.pathname;
+    const res = await fetch(base + "?sync=" + encodeURIComponent(JSON.stringify(payload)));
+    const txt = await res.text();
+    const m = txt.match(/SYNC_START(.*?)SYNC_END/);
+    if (m && m[1]) {
+      const data = JSON.parse(m[1]);
+      if (data.ok) {
+        const pList = Object.keys(data.players || {});
+        netStatus = "🟢 КОМНАТА #" + roomCode + " (" + Math.max(1, pList.length) + " игр.)";
 
-  const pCount = Object.keys(data.players || {}).length;
-  netStatus = "🟢 КОМНАТА #" + roomCode + " (" + pCount + " игр.)";
+        if (data.world) {
+          const isFirst = !world;
+          if (isFirst || data.world.ver > world.ver) {
+            world = data.world;
+            buildTorches(world.grid);
+            if (isFirst || world.grid[me.y][me.x] === 1) {
+              placePlayerFree();
+            }
+          }
+        }
 
-  if (data.world) {
-    if (!world || data.world.ver > world.ver) {
-      world = data.world;
-      buildTorches(world.grid);
-      if (me && world.grid[me.y][me.x] === 1) placePlayerFree();
-    }
-  }
+        remotePlayers = {};
+        for (const [k, v] of Object.entries(data.players || {})) {
+          if (k !== me.name) remotePlayers[k] = v;
+        }
 
-  remotePlayers = {};
-  for (const [k, v] of Object.entries(data.players || {})) {
-    if (me && k !== me.name) remotePlayers[k] = v;
-  }
-
-  for (const ev of (data.events || [])) {
-    if (!seenEvs.has(ev.id)) {
-      seenEvs.add(ev.id);
-      if (me && ev.sender !== me.name) {
-        addLog(ev.log);
-        if (ev.fx) spawnFx(ev.fx.x, ev.fx.y, ev.fx.color, 45, 0);
-        if (ev.flt) spawnFloat(ev.flt.text, ev.flt.x, ev.flt.y, ev.flt.color);
+        for (const ev of (data.events || [])) {
+          if (!seenEvs.has(ev.id)) {
+            seenEvs.add(ev.id);
+            if (ev.sender !== me.name) {
+              addLog(ev.log);
+              if (ev.fx) spawnFx(ev.fx.x, ev.fx.y, ev.fx.color, 45, 0);
+              if (ev.flt) spawnFloat(ev.flt.text, ev.flt.x, ev.flt.y, ev.flt.color);
+            }
+          }
+        }
       }
     }
+  } catch (e) {
+    netStatus = "🟡 Связь...";
   }
-});
+  isSyncing = false;
+}
 
 function triggerSync(log = null, fx = null, flt = null, dirty = true) {
   if (dirty && world) {
-    world.ver = Date.now();
+    world.ver = Date.now() / 1000;
     worldDirty = true;
   }
   if (log) {
     addLog(log);
     pendingEv = { sender: me.name, log, fx, flt };
   }
-  sendApiSync();
+  syncServer();
 }
 
 function joinLobby(cls) {
@@ -316,15 +379,12 @@ function joinLobby(cls) {
     me = { name, cls, x: 2, y: 2, hp: 26, maxHp: 26, ac: 12, atk: 5, die: 10, mana: 4, maxMana: 4, potions: 2, gold: 30 };
   }
 
-  world = generateWorld(1);
-  world.ver = 1;
-  buildTorches(world.grid);
-  placePlayerFree();
-  worldDirty = true;
+  // Не генерируем мир локально при входе — забираем единый мир комнаты с сервера!
   pendingEv = { sender: me.name, log: "✨ " + me.name + " вошел в комнату #" + roomCode + "!" };
-  netStatus = "🟡 Синхронизация...";
-  sendApiSync();
+  netStatus = "🟡 Загрузка комнаты #" + roomCode + "...";
+  syncServer();
 }
+
 function enemiesTurn() {
   if (!me || 0 >= me.hp || !world) return;
   for (const ent of world.entities) {
@@ -378,7 +438,7 @@ function handleMove(dx, dy) {
     triggerSync("📦 " + me.name + " открыл сундук: +" + loot + "G и улучшение оружия!");
   } else if (target.type === "exit") {
     const nextFloor = world.floor + 1;
-    world = generateWorld(nextFloor);
+    world = generateLocalNextFloor(nextFloor);
     buildTorches(world.grid);
     placePlayerFree();
     me.hp = Math.min(me.maxHp, me.hp + 15);
@@ -439,6 +499,7 @@ function useSkill() {
   enemiesTurn();
   triggerSync(hit ? ("🔥 " + me.name + " накрыл врагов спецприемом!") : ("💨 " + me.name + " применил спецприем впустую."));
 }
+
 window.addEventListener("keydown", (e) => {
   if (!me || !world) return;
   const k = e.key.toLowerCase();
@@ -465,11 +526,9 @@ window.addEventListener("keydown", (e) => {
   else if (k === "2" && me.gold >= 40) { me.gold -= 40; me.die += 2; addLog("⚔️ Оружие усилено (+2 урона)!"); triggerSync(null, null, null, false); }
   else if (k === "3" && me.gold >= 45) { me.gold -= 45; me.ac += 1; addLog("🛡️ Броня укреплена (+1 КБ)!"); triggerSync(null, null, null, false); }
   else if (k === "n" || k === "т") {
-    world = generateWorld(1);
-    buildTorches(world.grid);
-    placePlayerFree();
+    world = null;
     pendingReset = true;
-    triggerSync("🔄 " + me.name + " перезапустил карту комнаты #" + roomCode + "!");
+    triggerSync("🔄 " + me.name + " перезапустил карту комнаты #" + roomCode + "!", null, null, false);
   }
 });
 
@@ -578,10 +637,13 @@ function loop() {
         drawEntity(ent.id, ent.type, ent.x, ent.y, ent.hp, ent.maxHp, ent.type === "boss" ? "МАЛКОР" : "", false, ox, oy);
       }
     }
+  } else if (me) {
+    ctx.fillStyle = "#FFD700"; ctx.font = "bold 20px Arial"; ctx.textAlign = "center";
+    ctx.fillText("Получение общей карты комнаты #" + roomCode + "...", 397, 290);
   }
 
   for (const [nm, pl] of Object.entries(remotePlayers)) {
-    if (pl.hp > 0) drawEntity("pl_" + nm, pl.cls, pl.x, pl.y, pl.hp, pl.maxHp, nm, false, ox, oy);
+    if (pl.hp > 0 && world) drawEntity("pl_" + nm, pl.cls, pl.x, pl.y, pl.hp, pl.maxHp, nm, false, ox, oy);
   }
   if (me && me.hp > 0 && world) drawEntity("pl_" + me.name, me.cls, me.x, me.y, me.hp, me.maxHp, me.name, true, ox, oy);
 
@@ -650,8 +712,8 @@ function loop() {
 }
 
 setInterval(() => {
-  if (me) sendApiSync();
-}, 1200);
+  if (me) syncServer();
+}, 900);
 
 loop();
 </script>
