@@ -1,13 +1,12 @@
 import streamlit as st
 import streamlit.components.v1 as components
+import tornado.web
 import json
 import random
 import time
-import asyncio
-import threading
-import websockets
+import gc
 
-st.set_page_config(page_title="D&D 2D CO-OP | Holodmash", page_icon="🐉", layout="wide")
+st.set_page_config(page_title="D&D 2D ULTRA | Holodmash", page_icon="🐉", layout="wide")
 
 GRID_W, GRID_H = 16, 11
 
@@ -60,13 +59,25 @@ def make_world(floor_num):
 
     return {"floor": floor_num, "grid": grid, "entities": entities, "ver": time.time()}
 @st.cache_resource
-def get_server_state():
+def mount_tornado_api():
     rooms = {}
 
-    async def handler(ws):
-        try:
-            async for raw in ws:
-                req = json.loads(raw)
+    class DndApiHandler(tornado.web.RequestHandler):
+        def check_xsrf_cookie(self):
+            pass
+
+        def set_default_headers(self):
+            self.set_header("Access-Control-Allow-Origin", "*")
+            self.set_header("Access-Control-Allow-Headers", "Content-Type")
+            self.set_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
+
+        def options(self):
+            self.set_status(204)
+            self.finish()
+
+        def post(self):
+            try:
+                req = json.loads(self.request.body.decode("utf-8"))
                 rcode = str(req.get("room", "1111"))
                 pname = str(req.get("name", ""))
                 now = time.time()
@@ -91,62 +102,21 @@ def get_server_state():
                         rm["events"].pop(0)
 
                 rm["players"] = {k: v for k, v in rm["players"].items() if 20 > now - v.get("ts", 0)}
-                res = json.dumps({"ok": True, "world": rm["world"], "players": rm["players"], "events": rm["events"]})
-                await ws.send(res)
-        except Exception:
-            pass
+                self.set_header("Content-Type", "application/json")
+                self.write(json.dumps({"ok": True, "world": rm["world"], "players": rm["players"], "events": rm["events"]}))
+            except Exception as e:
+                self.set_header("Content-Type", "application/json")
+                self.write(json.dumps({"ok": False, "err": str(e)}))
 
-    def run_ws():
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        async def main():
-            async with websockets.serve(handler, "0.0.0.0", 8765):
-                await asyncio.Future()
-        try:
-            loop.run_until_complete(main())
-        except Exception:
-            pass
+    # Встраиваем прямой маршрут /dnd_api в работающий Tornado-сервер Streamlit
+    for obj in gc.get_objects():
+        if isinstance(obj, tornado.web.Application):
+            obj.add_handlers(r".*", [(r"/dnd_api", DndApiHandler)])
+            break
 
-    t = threading.Thread(target=run_ws, daemon=True)
-    t.start()
     return rooms
 
-rooms = get_server_state()
-
-# Запасной HTTP-маршрут через query_params, если порт 8765 закрыт прокси Streamlit
-if "sync" in st.query_params:
-    try:
-        req = json.loads(st.query_params["sync"])
-        rcode = str(req.get("room", "1111"))
-        pname = str(req.get("name", ""))
-        now = time.time()
-
-        if rcode not in rooms or req.get("reset"):
-            rooms[rcode] = {"world": make_world(1), "players": {}, "events": []}
-
-        rm = rooms[rcode]
-        if req.get("world") and req["world"]["ver"] > rm["world"]["ver"]:
-            rm["world"] = req["world"]
-
-        if req.get("me") and pname:
-            pdata = req["me"]
-            pdata["ts"] = now
-            rm["players"][pname] = pdata
-
-        if req.get("ev"):
-            ev = req["ev"]
-            ev["id"] = f"{now}_{random.randint(1000,9999)}"
-            rm["events"].append(ev)
-            if len(rm["events"]) > 15:
-                rm["events"].pop(0)
-
-        rm["players"] = {k: v for k, v in rm["players"].items() if 20 > now - v.get("ts", 0)}
-        out = {"ok": True, "world": rm["world"], "players": rm["players"], "events": rm["events"]}
-    except Exception as e:
-        out = {"ok": False, "err": str(e)}
-
-    st.json(out)
-    st.stop()
+rooms = mount_tornado_api()
 
 st.markdown("""
     <style>
@@ -235,46 +205,46 @@ function placePlayerFree() {
   me.x = px; me.y = py;
 }
 
-function applyServerData(data) {
-  if (!data || !data.ok) return;
-  netStatus = "🟢 КОМНАТА #" + roomCode + " (" + Math.max(1, Object.keys(data.players || {}).length) + " игр.)";
-  if (data.world) {
-    const isFirst = !world;
-    if (isFirst || data.world.ver > world.ver) {
-      world = data.world;
-      buildTorches(world.grid);
-      if (isFirst || world.grid[me.y][me.x] === 1) placePlayerFree();
-    }
-  }
-  remotePlayers = {};
-  for (const [k, v] of Object.entries(data.players || {})) if (k !== me.name) remotePlayers[k] = v;
-  for (const ev of (data.events || [])) {
-    if (!seenEvs.has(ev.id)) {
-      seenEvs.add(ev.id);
-      if (ev.sender !== me.name) {
-        addLog(ev.log);
-        if (ev.fx) spawnFx(ev.fx.x, ev.fx.y, ev.fx.color, 45, 0);
-        if (ev.flt) spawnFloat(ev.flt.text, ev.flt.x, ev.flt.y, ev.flt.color);
-      }
-    }
-  }
-}
-
 async function syncServer() {
   if (!me || isSyncing) return;
   isSyncing = true;
   try {
     const payload = { room: roomCode, name: me.name, me: world ? me : null, world: worldDirty ? world : null, ev: pendingEv, reset: pendingReset };
     worldDirty = false; pendingEv = null; pendingReset = false;
-    const base = window.parent.location.origin + window.parent.location.pathname;
-    const res = await fetch(base + "?sync=" + encodeURIComponent(JSON.stringify(payload)), { credentials: "include" });
-    const txt = await res.text();
-    const doc = new DOMParser().parseFromString(txt, "text/html");
-    const pre = doc.querySelector("pre, code, [data-testid='stJson']");
-    if (pre) {
-      applyServerData(JSON.parse(pre.textContent));
+
+    const apiUrl = window.parent.location.origin + "/dnd_api";
+    const res = await fetch(apiUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (data.ok) {
+      netStatus = "🟢 КОМНАТА #" + roomCode + " (" + Math.max(1, Object.keys(data.players).length) + " игр.)";
+      if (data.world) {
+        const isFirst = !world;
+        if (isFirst || data.world.ver > world.ver) {
+          world = data.world;
+          buildTorches(world.grid);
+          if (isFirst || world.grid[me.y][me.x] === 1) placePlayerFree();
+        }
+      }
+      remotePlayers = {};
+      for (const [k, v] of Object.entries(data.players)) if (k !== me.name) remotePlayers[k] = v;
+      for (const ev of data.events) {
+        if (!seenEvs.has(ev.id)) {
+          seenEvs.add(ev.id);
+          if (ev.sender !== me.name) {
+            addLog(ev.log);
+            if (ev.fx) spawnFx(ev.fx.x, ev.fx.y, ev.fx.color, 45, 0);
+            if (ev.flt) spawnFloat(ev.flt.text, ev.flt.x, ev.flt.y, ev.flt.color);
+          }
+        }
+      }
     }
-  } catch (e) {}
+  } catch (e) {
+    netStatus = "🟡 Переподключение...";
+  }
   isSyncing = false;
 }
 
@@ -452,7 +422,7 @@ function loop() {
   ctx.font = "11px Arial"; logs.slice().reverse().forEach((line, i) => { ctx.fillStyle = "#E2E8F0"; ctx.fillText(line.slice(0, 48), hx + 16, 225 + i * 24); });
   requestAnimationFrame(loop);
 }
-setInterval(() => { if (me) syncServer(); }, 600);
+setInterval(() => { if (me) syncServer(); }, 450);
 loop();
 </script>
 </body>
