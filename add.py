@@ -15,7 +15,6 @@ HTML_GAME = """
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<script src="https://unpkg.com"></script>
 <style>
   body {
     margin: 0; background: #090A0F; color: #F8FAFC;
@@ -55,7 +54,7 @@ HTML_GAME = """
   <canvas id="game" width="1140" height="580" tabindex="0"></canvas>
   <div id="menuOverlay">
     <div class="title">🐉 D&D 2D ONLINE: ТРОН МАЛКОРА</div>
-    <div class="sub">Введи имя и нажми на класс — управление WASD заработает сразу</div>
+    <div class="sub">Введи уникальное имя и нажми на класс — управление WASD заработает сразу</div>
     <input id="nameInput" type="text" placeholder="Твое имя (например: Рустам)" maxlength="14" />
     <div class="cards">
       <div class="card" style="border-color:#3B82F6" onclick="joinGame('warrior')">
@@ -79,9 +78,9 @@ const ctx = canvas.getContext("2d");
 const TILE = 48;
 const GRID_W = 16, GRID_H = 11;
 
-let netStatus = "🟡 Подключение к сети...";
+let netStatus = "🟡 Загрузка сети...";
 let client = null;
-const TOPIC_BASE = "holodmash_dnd_ultra_room_v1";
+const TOPIC_BASE = "holodmash_dnd_ultra_room_v2";
 
 let me = null;
 let remotePlayers = {};
@@ -161,9 +160,10 @@ function generateWorld(floor) {
   }
   return { floor, grid, entities, ver: Date.now() };
 }
-function initNetwork() {
+function startMqtt() {
   try {
-    client = mqtt.connect("wss://broker.emqx.io:8084/mqtt");
+    const brokerUrl = "wss://" + "broker.emqx.io" + ":8084/mqtt";
+    client = window.mqtt.connect(brokerUrl);
     client.on("connect", () => {
       netStatus = "🟢 ОНЛАЙН (Сеть активна)";
       client.subscribe(TOPIC_BASE + "/world");
@@ -174,7 +174,8 @@ function initNetwork() {
           world = generateWorld(1);
           publishWorld();
         }
-      }, 900);
+        if (me) publishMe();
+      }, 800);
     });
     client.on("message", (topic, payload) => {
       const data = JSON.parse(payload.toString());
@@ -184,11 +185,11 @@ function initNetwork() {
           if (me && world.grid[me.y][me.x] === 1) placePlayerFree();
         }
       } else if (topic.startsWith(TOPIC_BASE + "/players/")) {
-        if (me && data.name !== me.name) {
+        if (!me || data.name !== me.name) {
           remotePlayers[data.name] = data;
         }
       } else if (topic === TOPIC_BASE + "/events") {
-        if (me && data.sender !== me.name) {
+        if (!me || data.sender !== me.name) {
           addLog(data.log);
           if (data.fx) spawnFx(data.fx.x, data.fx.y, data.fx.color, 45, 0);
           if (data.flt) spawnFloat(data.flt.text, data.flt.x, data.flt.y, data.flt.color);
@@ -202,6 +203,17 @@ function initNetwork() {
   if (!world) world = generateWorld(1);
 }
 
+function initNetwork() {
+  const s = document.createElement("script");
+  s.src = "https://" + "unpkg.com" + "/mqtt/dist/mqtt.min.js";
+  s.onload = () => startMqtt();
+  s.onerror = () => {
+    netStatus = "🟠 Автономный режим";
+    if (!world) world = generateWorld(1);
+  };
+  document.head.appendChild(s);
+}
+
 function publishWorld() {
   if (!world) return;
   world.ver = Date.now();
@@ -213,7 +225,7 @@ function publishWorld() {
 function publishMe() {
   if (!me || !client || !client.connected) return;
   me.ts = Date.now();
-  client.publish(TOPIC_BASE + "/players/" + me.name, JSON.stringify(me));
+  client.publish(TOPIC_BASE + "/players/" + me.name, JSON.stringify(me), { retain: true });
 }
 
 function broadcastEvent(log, fx = null, flt = null) {
@@ -483,7 +495,7 @@ function loop() {
   }
 
   for (const [nm, pl] of Object.entries(remotePlayers)) {
-    if (30000 > Date.now() - pl.ts && pl.hp > 0) {
+    if (20000 > Date.now() - pl.ts && pl.hp > 0) {
       drawEntity(pl.cls, pl.x, pl.y, pl.hp, pl.maxHp, nm, false, ox, oy);
     }
   }
@@ -552,6 +564,10 @@ function loop() {
 
   requestAnimationFrame(loop);
 }
+
+setInterval(() => {
+  if (me && client && client.connected) publishMe();
+}, 2000);
 
 initNetwork();
 loop();
