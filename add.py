@@ -1,4 +1,5 @@
 import streamlit as st
+import streamlit.components.v1 as components
 import random
 import time
 
@@ -54,7 +55,7 @@ def new_floor(floor_num):
         "grid": grid,
         "players": {},
         "entities": entities,
-        "logs": [f"Этаж {floor_num} создан! Все игроки в комнате видят друг друга."]
+        "logs": [f"Этаж {floor_num} создан! Управляй с клавиатуры WASD / Стрелки."]
     }
 
 @st.cache_resource
@@ -305,34 +306,34 @@ with col_map:
     live_arena()
 
 with col_ui:
-    st.subheader(f"🎮 Управление: {pname}")
+    st.subheader(f"⌨️ Управление: WASD / Стрелки")
     _, b_u, _ = st.columns(3)
     with b_u:
-        if st.button("⬆️ Вверх", use_container_width=True):
+        if st.button("⬆️ Вверх [W]", use_container_width=True):
             do_move(room, pname, 0, -1)
             st.rerun()
     b_l, b_d, b_r = st.columns(3)
     with b_l:
-        if st.button("⬅️ Влево", use_container_width=True):
+        if st.button("⬅️ Влево [A]", use_container_width=True):
             do_move(room, pname, -1, 0)
             st.rerun()
     with b_d:
-        if st.button("⬇️ Вниз", use_container_width=True):
+        if st.button("⬇️ Вниз [S]", use_container_width=True):
             do_move(room, pname, 0, 1)
             st.rerun()
     with b_r:
-        if st.button("➡️ Вправо", use_container_width=True):
+        if st.button("➡️ Вправо [D]", use_container_width=True):
             do_move(room, pname, 1, 0)
             st.rerun()
 
     st.markdown("---")
     c_s, c_h = st.columns(2)
     with c_s:
-        if st.button(f"🔥 Спецприем ({me['mana']})", use_container_width=True):
+        if st.button(f"🔥 Навык [SPACE] ({me['mana']})", use_container_width=True):
             do_skill(room, pname)
             st.rerun()
     with c_h:
-        if st.button(f"🧪 Зелье ({me['potions']})", use_container_width=True):
+        if st.button(f"🧪 Зелье [H] ({me['potions']})", use_container_width=True):
             do_heal(room, pname)
             st.rerun()
 
@@ -359,3 +360,36 @@ with col_ui:
     if st.button("🚪 Выйти в лобби", use_container_width=True):
         st.session_state.joined = False
         st.rerun()
+
+# Прямой перехватчик клавиатуры для управления героем без мышки
+components.html("""
+<script>
+const doc = window.parent.document;
+if (!doc._dndKeyHooked) {
+  doc._dndKeyHooked = true;
+  let lastPress = 0;
+  doc.addEventListener("keydown", function(e) {
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+    const now = Date.now();
+    if (160 > now - lastPress) return;
+
+    const k = e.key.toLowerCase();
+    let label = null;
+    if (k === "w" || k === "arrowup" || k === "ц") label = "⬆️";
+    else if (k === "s" || k === "arrowdown" || k === "ы") label = "⬇️";
+    else if (k === "a" || k === "arrowleft" || k === "ф") label = "⬅️";
+    else if (k === "d" || k === "arrowright" || k === "в") label = "➡️";
+    else if (k === " ") label = "🔥";
+    else if (k === "h" || k === "р") label = "🧪 Зелье";
+
+    if (label) {
+      e.preventDefault();
+      lastPress = now;
+      const btns = Array.from(doc.querySelectorAll("button"));
+      const target = btns.find(b => b.innerText && b.innerText.includes(label));
+      if (target) target.click();
+    }
+  });
+}
+</script>
+""", height=0)
