@@ -1,627 +1,361 @@
 import streamlit as st
-import streamlit.components.v1 as components
+import random
+import time
 
-st.set_page_config(page_title="D&D 2D ULTRA | Holodmash", page_icon="🐉", layout="wide")
+st.set_page_config(page_title="D&D CO-OP | Holodmash", page_icon="🐉", layout="wide")
 
 st.markdown("""
     <style>
-    .block-container { padding-top: 0.5rem; padding-bottom: 0rem; max-width: 1200px; }
-    header, footer { visibility: hidden; }
+    .block-container { padding-top: 1rem; padding-bottom: 1rem; max-width: 1200px; }
+    .stButton>button { border-radius: 10px !important; font-weight: bold !important; height: 46px; }
     </style>
 """, unsafe_allow_html=True)
 
-HTML_GAME = """
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-<meta charset="UTF-8">
-<style>
-  body {
-    margin: 0; background: #090A0F; color: #F8FAFC;
-    font-family: 'Segoe UI', Arial, sans-serif;
-    display: flex; flex-direction: column; align-items: center;
-    user-select: none; overflow: hidden;
-  }
-  #wrap { position: relative; width: 1140px; height: 580px; margin-top: 6px; }
-  canvas {
-    background: #0B0C10; border: 2px solid #334155; border-radius: 14px;
-    box-shadow: 0 0 30px rgba(0,0,0,0.9); outline: none; display: block;
-  }
-  #menuOverlay {
-    position: absolute; top: 0; left: 0; width: 1140px; height: 580px;
-    background: rgba(9, 10, 15, 0.94); border-radius: 14px;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-  }
-  .title { font-size: 30px; font-weight: 900; color: #FFD700; margin-bottom: 6px; letter-spacing: 1px; }
-  .sub { font-size: 14px; color: #94A3B8; margin-bottom: 18px; }
-  .inputs-row { display: flex; gap: 14px; margin-bottom: 20px; }
-  .inp {
-    padding: 12px 16px; font-size: 16px; border-radius: 10px;
-    border: 2px solid #3B82F6; background: #131620; color: #FFF;
-    width: 230px; text-align: center; outline: none; font-weight: bold;
-  }
-  .inp-room { border-color: #FFD700; color: #FFD700; }
-  .cards { display: flex; gap: 18px; }
-  .card {
-    width: 240px; padding: 18px; border-radius: 12px; background: #141824;
-    border: 2px solid #334155; cursor: pointer; transition: 0.15s; text-align: left;
-  }
-  .card:hover { transform: translateY(-4px); border-color: #FFD700; background: #1B2030; }
-  .card h3 { margin: 0 0 8px 0; font-size: 18px; }
-  .card p { margin: 0; font-size: 12px; color: #CBD5E1; line-height: 1.4; }
-</style>
-</head>
-<body>
-<div id="wrap">
-  <canvas id="game" width="1140" height="580" tabindex="0"></canvas>
-  <div id="menuOverlay">
-    <div class="title">🐉 D&D 2D LOBBY: ТРОН МАЛКОРА</div>
-    <div class="sub">Введи имя и ОДИНАКОВЫЙ код комнаты с другом, затем выбери класс</div>
-    <div class="inputs-row">
-      <input id="nameInput" class="inp" type="text" placeholder="Твое имя (Рустам)" maxlength="14" />
-      <input id="roomInput" class="inp inp-room" type="text" value="1111" placeholder="Код комнаты (1111)" maxlength="10" />
-    </div>
-    <div class="cards">
-      <div class="card" style="border-color:#3B82F6" onclick="joinLobby('warrior')">
-        <h3 style="color:#3B82F6">🛡️ ВОИН</h3>
-        <p>42 HP • Броня (КБ) 16<br>Оружие: Двуручный меч (1d8+3)<br><b>[SPACE] Вихрь клинка</b> по всем вокруг</p>
-      </div>
-      <div class="card" style="border-color:#10B981" onclick="joinLobby('rogue')">
-        <h3 style="color:#10B981">🗡️ ПЛУТ</h3>
-        <p>30 HP • Броня (КБ) 14<br>Оружие: Парные клинки (Крит 19-20)<br><b>[SPACE] Теневой удар</b> (двойной урон)</p>
-      </div>
-      <div class="card" style="border-color:#8B5CF6" onclick="joinLobby('mage')">
-        <h3 style="color:#8B5CF6">🔮 МАГ</h3>
-        <p>26 HP • Броня (КБ) 12<br>Оружие: Посох пламени (4 маны)<br><b>[SPACE] Огненный шар</b> по площади</p>
-      </div>
-    </div>
-  </div>
-</div>
+GRID_W, GRID_H = 14, 10
 
-<script>
-const canvas = document.getElementById("game");
-const ctx = canvas.getContext("2d");
-const TILE = 48;
-const GRID_W = 16, GRID_H = 11;
+def new_floor(floor_num):
+    grid = [[1 for _ in range(GRID_W)] for _ in range(GRID_H)]
+    for y in range(1, GRID_H - 1):
+        for x in range(1, GRID_W - 1):
+            grid[y][x] = 0
+    for _ in range(14):
+        wx, wy = random.randint(2, GRID_W - 3), random.randint(2, GRID_H - 3)
+        grid[wy][wx] = 1
 
-let netStatus = "🟡 Ожидание входа...";
-let roomCode = "1111";
-let peer = null;
-let conns = [];
-let isHost = false;
+    free = [(x, y) for y in range(1, GRID_H - 1) for x in range(1, GRID_W - 1) if grid[y][x] == 0]
+    random.shuffle(free)
 
-let me = null;
-let remotePlayers = {};
-let world = null;
-let floaters = [];
-let effects = [];
-let particles = [];
-let shake = 0;
-let tick = 0;
-let logs = ["Введи код комнаты и выбери героя."];
+    entities = []
+    ex, ey = free.pop()
+    if 3 > floor_num:
+        entities.append({"id": "exit", "type": "exit", "name": "Портал", "x": ex, "y": ey, "hp": 1, "max_hp": 1, "ac": 0, "atk": 0, "die": 0})
+    else:
+        entities.append({"id": "boss", "type": "boss", "name": "Дракон Малкор", "x": ex, "y": ey, "hp": 90, "max_hp": 90, "ac": 15, "atk": 6, "die": 10})
 
-function addLog(msg) {
-  logs.push(msg);
-  if (logs.length > 11) logs.shift();
-}
+    mobs = [
+        ("goblin", "Гоблин", 15 + floor_num * 3, 12, 3, 6),
+        ("skeleton", "Скелет", 20 + floor_num * 4, 13, 4, 8),
+        ("orc", "Орк", 26 + floor_num * 4, 14, 5, 8),
+    ]
+    for i in range(4 + floor_num):
+        if not free:
+            break
+        mx, my = free.pop()
+        tp, nm, hp, ac, atk, die = random.choice(mobs)
+        entities.append({"id": f"m_{i}", "type": tp, "name": nm, "x": mx, "y": my, "hp": hp, "max_hp": hp, "ac": ac, "atk": atk, "die": die})
 
-function spawnFloat(text, gx, gy, color) {
-  floaters.push({ text, x: gx * TILE + 36, y: gy * TILE + 12, color, life: 45 });
-}
+    for i in range(2):
+        if free:
+            cx, cy = free.pop()
+            entities.append({"id": f"c_{i}", "type": "chest", "name": "Сундук", "x": cx, "y": cy, "hp": 1, "max_hp": 1, "ac": 0, "atk": 0, "die": 0})
 
-function spawnFx(gx, gy, color, maxR, shk = 0) {
-  effects.push({ x: gx * TILE + 36, y: gy * TILE + 36, color, r: 6, maxR });
-  if (shk > 0) shake = shk;
-  for (let i = 0; i < 12; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const s = 1.5 + Math.random() * 4;
-    particles.push({ x: gx * TILE + 36, y: gy * TILE + 36, vx: Math.cos(a)*s, vy: Math.sin(a)*s, color, life: 22 });
-  }
-}
-
-function generateWorld(floor) {
-  const grid = Array.from({ length: GRID_H }, () => Array(GRID_W).fill(1));
-  const rooms = [];
-  for (let i = 0; i < 7; i++) {
-    const rw = 3 + Math.floor(Math.random() * 3);
-    const rh = 3 + Math.floor(Math.random() * 2);
-    const rx = 1 + Math.floor(Math.random() * (GRID_W - rw - 2));
-    const ry = 1 + Math.floor(Math.random() * (GRID_H - rh - 2));
-    for (let y = ry; y < ry + rh; y++) {
-      for (let x = rx; x < rx + rw; x++) grid[y][x] = 0;
-    }
-    rooms.push([Math.floor(rx + rw / 2), Math.floor(ry + rh / 2)]);
-  }
-  for (let i = 0; i < rooms.length - 1; i++) {
-    const [x1, y1] = rooms[i], [x2, y2] = rooms[i + 1];
-    for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) grid[y1][x] = 0;
-    for (let y = Math.min(y1, y2); y <= Math.max(y1, y2); y++) grid[y][x2] = 0;
-  }
-
-  const free = [];
-  for (let y = 0; y < GRID_H; y++) {
-    for (let x = 0; x < GRID_W; x++) if (grid[y][x] === 0) free.push([x, y]);
-  }
-  free.sort(() => Math.random() - 0.5);
-
-  const entities = [];
-  const [ex, ey] = free.pop();
-  if (3 > floor) {
-    entities.push({ id: "exit", type: "exit", name: "Портал", x: ex, y: ey, hp: 1, maxHp: 1, ac: 0, atk: 0, die: 0 });
-  } else {
-    entities.push({ id: "boss", type: "boss", name: "Дракон Малкор", x: ex, y: ey, hp: 95, maxHp: 95, ac: 15, atk: 6, die: 10 });
-  }
-
-  const mobTypes = [
-    ["goblin", "Гоблин", 16 + floor * 3, 12, 3, 6],
-    ["skeleton", "Скелет", 22 + floor * 4, 13, 4, 8],
-    ["orc", "Орк", 28 + floor * 4, 14, 5, 8],
-  ];
-  for (let i = 0; i < 4 + floor && free.length > 0; i++) {
-    const [mx, my] = free.pop();
-    const [type, name, hp, ac, atk, die] = mobTypes[Math.floor(Math.random() * mobTypes.length)];
-    entities.push({ id: "m_" + i + "_" + Math.random().toString(36).slice(2, 6), type, name, x: mx, y: my, hp, maxHp: hp, ac, atk, die });
-  }
-  for (let i = 0; i < 2 && free.length > 0; i++) {
-    const [cx, cy] = free.pop();
-    entities.push({ id: "c_" + i, type: "chest", name: "Сундук", x: cx, y: cy, hp: 1, maxHp: 1, ac: 0, atk: 0, die: 0 });
-  }
-  return { floor, grid, entities, ver: Date.now() };
-}
-
-function placePlayerFree() {
-  if (!world || !me) return;
-  const free = [];
-  for (let y = 0; y < GRID_H; y++) {
-    for (let x = 0; x < GRID_W; x++) if (world.grid[y][x] === 0) free.push([x, y]);
-  }
-  const [px, py] = free[Math.floor(Math.random() * free.length)];
-  me.x = px; me.y = py;
-}
-
-function sendAll(data) {
-  for (const c of conns) {
-    if (c.open) c.send(data);
-  }
-}
-
-function setupConn(conn) {
-  conns.push(conn);
-  conn.on("open", () => {
-    netStatus = "🟢 КОМНАТА #" + roomCode + " (" + (conns.filter(c => c.open).length + 1) + " игр.)";
-    if (isHost && world) {
-      conn.send({ type: "world", world });
-    }
-    if (me) conn.send({ type: "player", player: me });
-  });
-  conn.on("data", (data) => {
-    if (data.type === "world") {
-      if (!world || data.world.ver >= world.ver) {
-        world = data.world;
-        if (me && world.grid[me.y][me.x] === 1) placePlayerFree();
-      }
-      if (isHost) {
-        for (const c of conns) if (c !== conn && c.open) c.send(data);
-      }
-    } else if (data.type === "player") {
-      if (me && data.player.name !== me.name) {
-        remotePlayers[data.player.name] = data.player;
-        netStatus = "🟢 КОМНАТА #" + roomCode + " (" + (Object.keys(remotePlayers).length + 1) + " игр.)";
-      }
-      if (isHost) {
-        for (const c of conns) if (c !== conn && c.open) c.send(data);
-      }
-    } else if (data.type === "event") {
-      if (me && data.sender !== me.name) {
-        addLog(data.log);
-        if (data.fx) spawnFx(data.fx.x, data.fx.y, data.fx.color, 45, 0);
-        if (data.flt) spawnFloat(data.flt.text, data.flt.x, data.flt.y, data.flt.color);
-      }
-      if (isHost) {
-        for (const c of conns) if (c !== conn && c.open) c.send(data);
-      }
-    }
-  });
-  conn.on("close", () => {
-    conns = conns.filter(c => c !== conn);
-  });
-}
-
-function startP2P() {
-  const hostId = "holodmash_dnd_host_" + roomCode;
-  peer = new window.Peer(hostId);
-
-  peer.on("open", () => {
-    isHost = true;
-    netStatus = "🟢 ХОСТ КОМНАТЫ #" + roomCode;
-    addLog("👑 Ты создал комнату #" + roomCode + "! Ждем друзей...");
-    peer.on("connection", (conn) => setupConn(conn));
-  });
-
-  peer.on("error", (err) => {
-    if (err.type === "unavailable-id") {
-      isHost = false;
-      peer.destroy();
-      peer = new window.Peer();
-      peer.on("open", () => {
-        const conn = peer.connect(hostId);
-        setupConn(conn);
-        addLog("✨ Подключено к комнате #" + roomCode + "!");
-      });
-      peer.on("error", () => { netStatus = "🟠 Одиночный режим"; });
-    } else {
-      netStatus = "🟠 Одиночный режим";
-    }
-  });
-}
-
-function publishWorld() {
-  if (!world) return;
-  world.ver = Date.now();
-  sendAll({ type: "world", world });
-}
-
-function publishMe() {
-  if (!me) return;
-  me.ts = Date.now();
-  sendAll({ type: "player", player: me });
-}
-
-function broadcastEvent(log, fx = null, flt = null) {
-  addLog(log);
-  if (me) sendAll({ type: "event", sender: me.name, log, fx, flt });
-}
-
-function joinLobby(cls) {
-  const rawName = document.getElementById("nameInput").value.trim();
-  const rawRoom = document.getElementById("roomInput").value.trim();
-  const name = rawName || ("Герой_" + Math.floor(100 + Math.random() * 899));
-  roomCode = rawRoom || "1111";
-
-  document.getElementById("menuOverlay").style.display = "none";
-  canvas.focus();
-
-  if (cls === "warrior") {
-    me = { name, cls, x: 2, y: 2, hp: 42, maxHp: 42, ac: 16, atk: 5, die: 8, mana: 2, maxMana: 2, potions: 2, gold: 30 };
-  } else if (cls === "rogue") {
-    me = { name, cls, x: 2, y: 2, hp: 30, maxHp: 30, ac: 14, atk: 6, die: 6, mana: 3, maxMana: 3, potions: 2, gold: 30 };
-  } else {
-    me = { name, cls, x: 2, y: 2, hp: 26, maxHp: 26, ac: 12, atk: 5, die: 10, mana: 4, maxMana: 4, potions: 2, gold: 30 };
-  }
-
-  // Генерируем мир мгновенно, чтобы не было вечной загрузки
-  world = generateWorld(1);
-  placePlayerFree();
-  netStatus = "🟡 Подключение P2P...";
-
-  const s = document.createElement("script");
-  s.src = "https://" + "unpkg.com" + "/peerjs@1.5.2/dist/peerjs.min.js";
-  s.onload = () => startP2P();
-  s.onerror = () => { netStatus = "🟠 Одиночный режим (сеть заблокирована)"; };
-  document.head.appendChild(s);
-}
-
-function enemiesTurn() {
-  if (!me || 0 >= me.hp || !world) return;
-  for (const ent of world.entities) {
-    if (ent.type === "exit" || ent.type === "chest") continue;
-    const dx = me.x - ent.x, dy = me.y - ent.y;
-    const dist = Math.abs(dx) + Math.abs(dy);
-    if (dist === 1) {
-      const d20 = 1 + Math.floor(Math.random() * 20);
-      const tot = d20 + ent.atk;
-      if (d20 === 20 || (d20 !== 1 && tot >= me.ac)) {
-        const dmg = 1 + Math.floor(Math.random() * ent.die) + (d20 === 20 ? 3 : 0);
-        me.hp = Math.max(0, me.hp - dmg);
-        spawnFx(me.x, me.y, "#EF4444", 36, 5);
-        spawnFloat("-" + dmg + " HP", me.x, me.y, "#EF4444");
-        broadcastEvent("👹 " + ent.name + " [" + d20 + "+" + ent.atk + "=" + tot + "] бьет " + me.name + ": -" + dmg + " HP!");
-      } else {
-        spawnFloat("Уклон!", me.x, me.y, "#94A3B8");
-      }
-    } else if (5 >= dist) {
-      const sx = dx > 0 ? 1 : (0 > dx ? -1 : 0);
-      const sy = dy > 0 ? 1 : (0 > dy ? -1 : 0);
-      const dirs = Math.random() > 0.5 ? [[ent.x + sx, ent.y], [ent.x, ent.y + sy]] : [[ent.x, ent.y + sy], [ent.x + sx, ent.y]];
-      for (const [nx, ny] of dirs) {
-        if (nx >= 0 && GRID_W > nx && ny >= 0 && GRID_H > ny && world.grid[ny][nx] === 0) {
-          const occ = world.entities.some(e => e.x === nx && e.y === ny) || (me.x === nx && me.y === ny);
-          if (!occ) { ent.x = nx; ent.y = ny; break; }
-        }
-      }
-    }
-  }
-}
-
-function handleMove(dx, dy) {
-  if (!me || 0 >= me.hp || !world) return;
-  const nx = me.x + dx, ny = me.y + dy;
-  if (0 > nx || nx >= GRID_W || 0 > ny || ny >= GRID_H || world.grid[ny][nx] === 1) return;
-
-  const target = world.entities.find(e => e.x === nx && e.y === ny);
-  if (!target) {
-    me.x = nx; me.y = ny;
-    enemiesTurn();
-    publishWorld();
-    publishMe();
-  } else if (target.type === "chest") {
-    world.entities = world.entities.filter(e => e.id !== target.id);
-    me.x = nx; me.y = ny;
-    const loot = 25 + Math.floor(Math.random() * 35);
-    me.gold += loot; me.die += 2;
-    spawnFx(me.x, me.y, "#FFD700", 42, 3);
-    spawnFloat("+" + loot + "G | Урон+!", me.x, me.y, "#FFD700");
-    broadcastEvent("📦 " + me.name + " открыл сундук: +" + loot + "G и улучшение оружия!");
-    enemiesTurn();
-    publishWorld();
-    publishMe();
-  } else if (target.type === "exit") {
-    const nextFloor = world.floor + 1;
-    world = generateWorld(nextFloor);
-    placePlayerFree();
-    me.hp = Math.min(me.maxHp, me.hp + 15);
-    me.mana = me.maxMana;
-    spawnFx(me.x, me.y, "#38BDF8", 60, 4);
-    broadcastEvent("🌀 " + me.name + " открыл портал на ЭТАЖ " + nextFloor + "!");
-    publishWorld();
-    publishMe();
-  } else {
-    const d20 = 1 + Math.floor(Math.random() * 20);
-    const tot = d20 + me.atk;
-    const critNum = me.cls === "rogue" ? 19 : 20;
-    if (d20 >= critNum || (d20 !== 1 && tot >= target.ac)) {
-      let dmg = 1 + Math.floor(Math.random() * me.die) + 3;
-      if (d20 >= critNum) {
-        dmg *= 2;
-        spawnFx(target.x, target.y, "#FFD700", 50, 7);
-        spawnFloat("КРИТ -" + dmg + "!", target.x, target.y, "#FFD700");
-      } else {
-        spawnFx(target.x, target.y, "#FFFFFF", 32, 3);
-        spawnFloat("-" + dmg, target.x, target.y, "#FFFFFF");
-      }
-      target.hp -= dmg;
-      let logStr = "⚔️ " + me.name + " [" + d20 + "+" + me.atk + "=" + tot + "] -> " + target.name + ": -" + dmg + " HP";
-      if (0 >= target.hp) {
-        world.entities = world.entities.filter(e => e.id !== target.id);
-        const rew = 15 + Math.floor(Math.random() * 20);
-        me.gold += rew;
-        logStr = "🏆 " + me.name + " убил " + target.name + " (+" + rew + "G)!";
-      }
-      broadcastEvent(logStr, { x: target.x, y: target.y, color: "#FFD700" });
-    } else {
-      spawnFloat("Промах!", target.x, target.y, "#94A3B8");
-      addLog("🛡️ Промах [" + d20 + "+" + me.atk + "=" + tot + " vs КБ " + target.ac + "]");
-    }
-    enemiesTurn();
-    publishWorld();
-    publishMe();
-  }
-}
-
-function useSkill() {
-  if (!me || 0 >= me.hp || !world) return;
-  if (0 >= me.mana) { addLog("❌ Нет энергии для спецприема!"); return; }
-  me.mana--;
-  spawnFx(me.x, me.y, "#F97316", 95, 8);
-  let hit = false;
-  for (const ent of [...world.entities]) {
-    if (ent.type !== "exit" && ent.type !== "chest" && 2 >= Math.abs(ent.x - me.x) && 2 >= Math.abs(ent.y - me.y)) {
-      const dmg = 10 + Math.floor(Math.random() * 10) + me.atk;
-      ent.hp -= dmg;
-      spawnFloat("-" + dmg, ent.x, ent.y, "#FB923C");
-      hit = true;
-      if (0 >= ent.hp) {
-        world.entities = world.entities.filter(e => e.id !== ent.id);
-        me.gold += 20;
-      }
-    }
-  }
-  broadcastEvent(hit ? ("🔥 " + me.name + " накрыл врагов спецприемом!") : ("💨 " + me.name + " применил спецприем впустую."));
-  enemiesTurn();
-  publishWorld();
-  publishMe();
-}
-
-window.addEventListener("keydown", (e) => {
-  if (!me || !world) return;
-  const k = e.key.toLowerCase();
-  if (0 >= me.hp && (k === "r" || k === "к")) {
-    me.hp = me.maxHp; me.mana = me.maxMana; placePlayerFree(); publishMe(); return;
-  }
-  if (k === "w" || k === "arrowup" || k === "ц") { e.preventDefault(); handleMove(0, -1); }
-  else if (k === "s" || k === "arrowdown" || k === "ы") { e.preventDefault(); handleMove(0, 1); }
-  else if (k === "a" || k === "arrowleft" || k === "ф") { e.preventDefault(); handleMove(-1, 0); }
-  else if (k === "d" || k === "arrowright" || k === "в") { e.preventDefault(); handleMove(1, 0); }
-  else if (k === " ") { e.preventDefault(); useSkill(); }
-  else if (k === "h" || k === "р") {
-    if (me.potions > 0 && me.maxHp > me.hp) {
-      me.potions--;
-      const h = 12 + Math.floor(Math.random() * 10);
-      me.hp = Math.min(me.maxHp, me.hp + h);
-      spawnFx(me.x, me.y, "#4ADE80", 40, 0);
-      spawnFloat("+" + h + " HP", me.x, me.y, "#4ADE80");
-      broadcastEvent("🧪 " + me.name + " выпил зелье: +" + h + " HP");
-      enemiesTurn(); publishWorld(); publishMe();
-    }
-  }
-  else if (k === "1" && me.gold >= 20) { me.gold -= 20; me.potions++; addLog("🧪 Куплено зелье!"); publishMe(); }
-  else if (k === "2" && me.gold >= 40) { me.gold -= 40; me.die += 2; addLog("⚔️ Оружие усилено (+2 урона)!"); publishMe(); }
-  else if (k === "3" && me.gold >= 45) { me.gold -= 45; me.ac += 1; addLog("🛡️ Броня укреплена (+1 КБ)!"); publishMe(); }
-  else if (k === "n" || k === "т") {
-    world = generateWorld(1);
-    placePlayerFree();
-    publishWorld();
-    publishMe();
-    broadcastEvent("🔄 " + me.name + " перезапустил карту комнаты #" + roomCode + "!");
-  }
-});
-
-function drawEntity(type, x, y, hp, maxHp, label, isMe, ox, oy) {
-  const px = x * TILE + 14 + ox, py = y * TILE + 24 + oy;
-  const cx = px + TILE / 2, cy = py + TILE / 2;
-
-  ctx.fillStyle = "rgba(0,0,0,0.5)";
-  ctx.beginPath(); ctx.ellipse(cx, py + TILE - 6, 14, 5, 0, 0, Math.PI * 2); ctx.fill();
-
-  if (type === "warrior" || type === "rogue" || type === "mage") {
-    ctx.fillStyle = type === "warrior" ? "#3B82F6" : (type === "rogue" ? "#10B981" : "#8B5CF6");
-    ctx.fillRect(px + 12, py + 16, 24, 24);
-    ctx.fillStyle = "#CBD5E1";
-    ctx.beginPath(); ctx.arc(cx, py + 13, 9, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#F8FAFC"; ctx.fillRect(px + 37, py + 8, 4, 26);
-    ctx.fillStyle = "#FFD700"; ctx.fillRect(px + 33, py + 26, 12, 3);
-    if (isMe) {
-      ctx.strokeStyle = "#FFD700"; ctx.lineWidth = 2;
-      ctx.strokeRect(px + 4, py + 4, TILE - 8, TILE - 8);
-    }
-  } else if (type === "boss") {
-    const flap = Math.sin(tick * 0.15) * 5;
-    ctx.fillStyle = "#9F1239";
-    ctx.beginPath(); ctx.moveTo(px + 2, py + 12 + flap); ctx.lineTo(px + 18, py + 24); ctx.lineTo(px + 6, py + 38); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(px + TILE - 2, py + 12 + flap); ctx.lineTo(px + TILE - 18, py + 24); ctx.lineTo(px + TILE - 6, py + 38); ctx.fill();
-    ctx.fillStyle = "#E11D48";
-    ctx.beginPath(); ctx.arc(cx, cy + 2, 17, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#FEF08A";
-    ctx.fillRect(cx - 8, cy - 4, 5, 5); ctx.fillRect(cx + 3, cy - 4, 5, 5);
-  } else if (type === "goblin" || type === "skeleton" || type === "orc") {
-    ctx.fillStyle = type === "goblin" ? "#4ADE80" : (type === "skeleton" ? "#E2E8F0" : "#D97706");
-    ctx.beginPath(); ctx.arc(cx, cy + 2, 13, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#EF4444";
-    ctx.fillRect(cx - 6, cy - 3, 4, 4); ctx.fillRect(cx + 2, cy - 3, 4, 4);
-  } else if (type === "chest") {
-    ctx.fillStyle = "#92400E"; ctx.fillRect(px + 10, py + 16, 28, 20);
-    ctx.fillStyle = "#FFD700"; ctx.fillRect(px + 10, py + 22, 28, 4);
-  } else if (type === "exit") {
-    const r = 14 + Math.sin(tick * 0.15) * 3;
-    ctx.strokeStyle = "#38BDF8"; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
-  }
-
-  if (maxHp > 1) {
-    ctx.fillStyle = "#450A0A"; ctx.fillRect(px + 4, py - 3, TILE - 8, 5);
-    ctx.fillStyle = "#EF4444"; ctx.fillRect(px + 4, py - 3, (TILE - 8) * Math.max(0, hp / maxHp), 5);
-  }
-  if (label) {
-    ctx.fillStyle = "#FFFFFF"; ctx.font = "bold 11px Arial"; ctx.textAlign = "center";
-    ctx.fillText(label, cx, py - 6);
-  }
-}
-
-function loop() {
-  tick++;
-  if (shake > 0) shake--;
-  const ox = shake > 0 ? (Math.random() - 0.5) * shake * 2 : 0;
-  const oy = shake > 0 ? (Math.random() - 0.5) * shake * 2 : 0;
-
-  ctx.fillStyle = "#0B0C10";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  if (world) {
-    for (let y = 0; y < GRID_H; y++) {
-      for (let x = 0; x < GRID_W; x++) {
-        const px = x * TILE + 14 + ox, py = y * TILE + 24 + oy;
-        const dist = me ? Math.hypot(x - me.x, y - me.y) : 10;
-        const vis = 5.5 >= dist;
-        if (world.grid[y][x] === 1) {
-          ctx.fillStyle = vis ? "#2C303D" : "#14161D";
-          ctx.fillRect(px, py, TILE, TILE);
-          if (vis) { ctx.fillStyle = "#464C5E"; ctx.fillRect(px, py, TILE, 10); }
-        } else {
-          ctx.fillStyle = vis ? "#1B1D26" : "#0F1016";
-          ctx.fillRect(px, py, TILE, TILE);
-          ctx.strokeStyle = "#222530"; ctx.strokeRect(px, py, TILE, TILE);
-        }
-      }
+    return {
+        "floor": floor_num,
+        "grid": grid,
+        "players": {},
+        "entities": entities,
+        "logs": [f"Этаж {floor_num} создан! Все игроки в комнате видят друг друга."]
     }
 
-    for (const ent of world.entities) {
-      const dist = me ? Math.hypot(ent.x - me.x, ent.y - me.y) : 10;
-      if (5.5 >= dist || ent.type === "exit") {
-        drawEntity(ent.type, ent.x, ent.y, ent.hp, ent.maxHp, ent.type === "boss" ? "МАЛКОР" : "", false, ox, oy);
-      }
-    }
-  }
+@st.cache_resource
+def get_rooms():
+    return {}
 
-  for (const [nm, pl] of Object.entries(remotePlayers)) {
-    if (25000 > Date.now() - pl.ts && pl.hp > 0) {
-      drawEntity(pl.cls, pl.x, pl.y, pl.hp, pl.maxHp, nm, false, ox, oy);
-    }
-  }
-  if (me && me.hp > 0 && world) drawEntity(me.cls, me.x, me.y, me.hp, me.maxHp, me.name, true, ox, oy);
+rooms = get_rooms()
+def add_log(room, msg):
+    room["logs"].append(msg)
+    if len(room["logs"]) > 11:
+        room["logs"].pop(0)
 
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i];
-    p.x += p.vx; p.y += p.vy; p.life--;
-    ctx.fillStyle = p.color; ctx.fillRect(p.x + ox, p.y + oy, 4, 4);
-    if (0 >= p.life) particles.splice(i, 1);
-  }
-  for (let i = effects.length - 1; i >= 0; i--) {
-    const ef = effects[i];
-    ef.r += 4;
-    ctx.strokeStyle = ef.color; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(ef.x + ox, ef.y + oy, ef.r, 0, Math.PI * 2); ctx.stroke();
-    if (ef.r >= ef.maxR) effects.splice(i, 1);
-  }
-  for (let i = floaters.length - 1; i >= 0; i--) {
-    const fl = floaters[i];
-    fl.y -= 0.9; fl.life--;
-    ctx.fillStyle = fl.color; ctx.font = "bold 14px Arial"; ctx.textAlign = "center";
-    ctx.fillText(fl.text, fl.x + ox, fl.y + oy);
-    if (0 >= fl.life) floaters.splice(i, 1);
-  }
+def mobs_turn(room):
+    alive = [p for p in room["players"].values() if p["hp"] > 0]
+    if not alive:
+        return
+    for ent in room["entities"]:
+        if ent["type"] in ("exit", "chest"):
+            continue
+        target = min(alive, key=lambda p: abs(p["x"] - ent["x"]) + abs(p["y"] - ent["y"]))
+        dx, dy = target["x"] - ent["x"], target["y"] - ent["y"]
+        dist = abs(dx) + abs(dy)
+        if dist == 1:
+            d20 = random.randint(1, 20)
+            tot = d20 + ent["atk"]
+            if d20 == 20 or (d20 != 1 and tot >= target["ac"]):
+                dmg = random.randint(1, ent["die"]) + (3 if d20 == 20 else 0)
+                target["hp"] = max(0, target["hp"] - dmg)
+                add_log(room, f"👹 {ent['name']} [{d20}+{ent['atk']}={tot}] бьет {target['name']}: -{dmg} HP!")
+            else:
+                add_log(room, f"🛡️ {target['name']} уклонился от {ent['name']}!")
+        elif 5 >= dist:
+            sx = 1 if dx > 0 else (-1 if 0 > dx else 0)
+            sy = 1 if dy > 0 else (-1 if 0 > dy else 0)
+            for nx, ny in [(ent["x"] + sx, ent["y"]), (ent["x"], ent["y"] + sy)]:
+                occ = any(e["x"] == nx and e["y"] == ny for e in room["entities"]) or any(p["x"] == nx and p["y"] == ny and p["hp"] > 0 for p in alive)
+                if 0 <= nx < GRID_W and 0 <= ny < GRID_H and room["grid"][ny][nx] == 0 and not occ:
+                    ent["x"], ent["y"] = nx, ny
+                    break
 
-  const hx = 795;
-  ctx.fillStyle = "#12151E"; ctx.fillRect(hx, 0, 345, 580);
-  ctx.strokeStyle = "#334155"; ctx.beginPath(); ctx.moveTo(hx, 0); ctx.lineTo(hx, 580); ctx.stroke();
+def do_move(room, pname, dx, dy):
+    p = room["players"].get(pname)
+    if not p or 0 >= p["hp"]:
+        return
+    nx, ny = p["x"] + dx, p["y"] + dy
+    if not (0 <= nx < GRID_W and 0 <= ny < GRID_H) or room["grid"][ny][nx] == 1:
+        return
+    if any(o["x"] == nx and o["y"] == ny and o["hp"] > 0 and o["name"] != pname for o in room["players"].values()):
+        return
 
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#94A3B8"; ctx.font = "12px Arial";
-  ctx.fillText(netStatus + "  |  Этаж " + (world ? world.floor : 1) + "/3", hx + 16, 24);
+    target = next((e for e in room["entities"] if e["x"] == nx and e["y"] == ny), None)
+    if target is None:
+        p["x"], p["y"] = nx, ny
+        mobs_turn(room)
+    elif target["type"] == "chest":
+        room["entities"].remove(target)
+        p["x"], p["y"] = nx, ny
+        loot = random.randint(25, 50)
+        p["gold"] += loot
+        p["die"] += 2
+        add_log(room, f"📦 {pname} открыл сундук: +{loot}G и улучшил оружие!")
+        mobs_turn(room)
+    elif target["type"] == "exit":
+        nxt = room["floor"] + 1
+        old_p = room["players"]
+        nw = new_floor(nxt)
+        free = [(x, y) for y in range(GRID_H) for x in range(GRID_W) if nw["grid"][y][x] == 0]
+        for pl in old_p.values():
+            px, py = free.pop()
+            pl["x"], pl["y"] = px, py
+            pl["hp"] = min(pl["max_hp"], pl["hp"] + 15)
+            pl["mana"] = pl["max_mana"]
+        room.clear()
+        room.update(nw)
+        room["players"] = old_p
+        add_log(room, f"🌀 {pname} перевел отряд на ЭТАЖ {nxt}!")
+    else:
+        d20 = random.randint(1, 20)
+        tot = d20 + p["atk"]
+        crit_n = 19 if p["cls"] == "rogue" else 20
+        if d20 >= crit_n or (d20 != 1 and tot >= target["ac"]):
+            dmg = random.randint(1, p["die"]) + 3
+            if d20 >= crit_n:
+                dmg *= 2
+                add_log(room, f"🌟 КРИТ! {pname} наносит {dmg} урона по {target['name']}!")
+            else:
+                add_log(room, f"⚔️ {pname} [{d20}+{p['atk']}={tot}] -> {target['name']}: -{dmg} HP")
+            target["hp"] -= dmg
+            if 0 >= target["hp"]:
+                room["entities"].remove(target)
+                rew = random.randint(15, 30)
+                p["gold"] += rew
+                add_log(room, f"🏆 {pname} убил {target['name']} (+{rew}G)!")
+        else:
+            add_log(room, f"🛡️ {pname} промахнулся по {target['name']} [{d20}+{p['atk']} vs {target['ac']}]")
+        mobs_turn(room)
 
-  if (me) {
-    ctx.fillStyle = "#FFD700"; ctx.font = "bold 18px Arial";
-    ctx.fillText(me.name + " (" + me.cls.toUpperCase() + ")", hx + 16, 52);
+def do_skill(room, pname):
+    p = room["players"].get(pname)
+    if not p or 0 >= p["hp"]:
+        return
+    if 0 >= p["mana"]:
+        add_log(room, f"❌ У {pname} нет энергии!")
+        return
+    p["mana"] -= 1
+    hit = False
+    for ent in room["entities"][:]:
+        if ent["type"] not in ("exit", "chest") and 2 >= abs(ent["x"] - p["x"]) and 2 >= abs(ent["y"] - p["y"]):
+            dmg = random.randint(10, 18) + p["atk"]
+            ent["hp"] -= dmg
+            hit = True
+            if 0 >= ent["hp"]:
+                room["entities"].remove(ent)
+                p["gold"] += 20
+                add_log(room, f"🔥 {pname} сжег {ent['name']} спецприемом!")
+    add_log(room, f"✨ {pname} применил спецприем!" if hit else f"💨 {pname} применил спецприем впустую.")
+    mobs_turn(room)
 
-    ctx.fillStyle = "#EF4444"; ctx.font = "bold 14px Arial";
-    ctx.fillText("❤️ HP: " + me.hp + "/" + me.maxHp + "   🛡️ КБ: " + me.ac, hx + 16, 80);
-    ctx.fillStyle = "#38BDF8";
-    ctx.fillText("✨ Энергия: " + me.mana + "/" + me.maxMana + "   ⚔️ 1d" + me.die + "+3", hx + 16, 104);
-    ctx.fillStyle = "#FFD700";
-    ctx.fillText("💰 Золото: " + me.gold + "   🧪 Зелья: " + me.potions, hx + 16, 128);
-  }
+def do_heal(room, pname):
+    p = room["players"].get(pname)
+    if not p or 0 >= p["hp"]:
+        return
+    if p["potions"] > 0 and p["max_hp"] > p["hp"]:
+        p["potions"] -= 1
+        h = random.randint(12, 20)
+        p["hp"] = min(p["max_hp"], p["hp"] + h)
+        add_log(room, f"🧪 {pname} выпил зелье: +{h} HP!")
+        mobs_turn(room)
 
-  ctx.fillStyle = "#94A3B8"; ctx.font = "12px Arial";
-  ctx.fillText("[WASD] Ход/Атака   [SPACE] Спецприем", hx + 16, 160);
-  ctx.fillText("[H] Зелье   [N] Сброс карты комнаты", hx + 16, 180);
-  ctx.fillStyle = "#4ADE80";
-  ctx.fillText("ЛАВКА: Зелье(20G) Меч(40G) Броня(45G)", hx + 16, 205);
+def render_svg(room, me_name):
+    T = 50
+    W, H = GRID_W * T, GRID_H * T
+    svg = [f'<svg width="{W}" height="{H}" viewBox="0 0 {W} {H}" style="background:#0B0C10;border-radius:14px;border:2px solid #334155;display:block;margin:auto;">']
 
-  ctx.fillStyle = "#CBD5E1"; ctx.font = "bold 13px Arial";
-  ctx.fillText("Журнал боя:", hx + 16, 238);
-  ctx.font = "11px Arial";
-  logs.slice().reverse().forEach((line, i) => {
-    ctx.fillStyle = "#E2E8F0";
-    ctx.fillText(line.slice(0, 48), hx + 16, 262 + i * 24);
-  });
+    for y in range(GRID_H):
+        for x in range(GRID_W):
+            px, py = x * T, y * T
+            if room["grid"][y][x] == 1:
+                svg.append(f'<rect x="{px}" y="{py}" width="{T}" height="{T}" fill="#2C303D"/>')
+                svg.append(f'<rect x="{px}" y="{py}" width="{T}" height="10" fill="#464C5E"/>')
+            else:
+                svg.append(f'<rect x="{px}" y="{py}" width="{T}" height="{T}" fill="#171922" stroke="#222530" stroke-width="1"/>')
 
-  if (me && 0 >= me.hp) {
-    ctx.fillStyle = "rgba(0,0,0,0.75)"; ctx.fillRect(0, 0, 795, 580);
-    ctx.fillStyle = "#EF4444"; ctx.font = "bold 28px Arial"; ctx.textAlign = "center";
-    ctx.fillText("ВЫ ПАЛИ В БОЮ! Нажмите [R] для возрождения", 397, 290);
-  }
+    for ent in room["entities"]:
+        px, py = ent["x"] * T, ent["y"] * T
+        cx, cy = px + T // 2, py + T // 2
+        if ent["type"] == "exit":
+            svg.append(f'<circle cx="{cx}" cy="{cy}" r="16" fill="#0284C7" stroke="#7DD3FC" stroke-width="3"/>')
+        elif ent["type"] == "chest":
+            svg.append(f'<rect x="{px+10}" y="{py+16}" width="30" height="22" rx="4" fill="#92400E" stroke="#FFD700" stroke-width="2"/>')
+            svg.append(f'<rect x="{px+10}" y="{py+24}" width="30" height="4" fill="#FFD700"/>')
+        elif ent["type"] == "boss":
+            svg.append(f'<polygon points="{px+2},{py+12} {px+20},{py+25} {px+6},{py+40}" fill="#9F1239"/>')
+            svg.append(f'<polygon points="{px+48},{py+12} {px+30},{py+25} {px+44},{py+40}" fill="#9F1239"/>')
+            svg.append(f'<circle cx="{cx}" cy="{cy+2}" r="18" fill="#E11D48"/>')
+            svg.append(f'<rect x="{cx-8}" y="{cy-4}" width="5" height="5" fill="#FEF08A"/>')
+            svg.append(f'<rect x="{cx+3}" y="{cy-4}" width="5" height="5" fill="#FEF08A"/>')
+        else:
+            col = "#4ADE80" if ent["type"] == "goblin" else ("#E2E8F0" if ent["type"] == "skeleton" else "#D97706")
+            svg.append(f'<circle cx="{cx}" cy="{cy+2}" r="14" fill="{col}"/>')
+            svg.append(f'<rect x="{cx-6}" y="{cy-3}" width="4" height="4" fill="#EF4444"/>')
+            svg.append(f'<rect x="{cx+2}" y="{cy-3}" width="4" height="4" fill="#EF4444"/>')
 
-  requestAnimationFrame(loop);
-}
+        if ent["max_hp"] > 1:
+            hw = int((T - 10) * max(0, ent["hp"] / ent["max_hp"]))
+            svg.append(f'<rect x="{px+5}" y="{py+2}" width="{T-10}" height="5" fill="#450A0A"/>')
+            svg.append(f'<rect x="{px+5}" y="{py+2}" width="{hw}" height="5" fill="#EF4444"/>')
 
-setInterval(() => {
-  if (me) publishMe();
-}, 2000);
+    for nm, pl in room["players"].items():
+        if 0 >= pl["hp"]:
+            continue
+        px, py = pl["x"] * T, pl["y"] * T
+        cx = px + T // 2
+        col = "#3B82F6" if pl["cls"] == "warrior" else ("#10B981" if pl["cls"] == "rogue" else "#8B5CF6")
+        if nm == me_name:
+            svg.append(f'<rect x="{px+3}" y="{py+3}" width="{T-6}" height="{T-6}" rx="6" fill="none" stroke="#FFD700" stroke-width="2"/>')
+        svg.append(f'<rect x="{px+13}" y="{py+18}" width="24" height="24" rx="4" fill="{col}"/>')
+        svg.append(f'<circle cx="{cx}" cy="{py+14}" r="9" fill="#CBD5E1"/>')
+        svg.append(f'<rect x="{px+38}" y="{py+10}" width="4" height="26" fill="#F8FAFC"/>')
+        hw = int((T - 10) * max(0, pl["hp"] / pl["max_hp"]))
+        svg.append(f'<rect x="{px+5}" y="{py+2}" width="{T-10}" height="4" fill="#450A0A"/>')
+        svg.append(f'<rect x="{px+5}" y="{py+2}" width="{hw}" height="4" fill="#4ADE80"/>')
+        svg.append(f'<text x="{cx}" y="{py-3}" fill="#FFFFFF" font-size="11" font-weight="bold" font-family="Arial" text-anchor="middle">{nm}</text>')
 
-loop();
-</script>
-</body>
-</html>
-"""
+    svg.append('</svg>')
+    return "".join(svg)
+if "joined" not in st.session_state:
+    st.session_state.joined = False
+    st.session_state.pname = ""
+    st.session_state.rcode = "1111"
 
-components.html(HTML_GAME, height=600)
+if not st.session_state.joined:
+    st.title("🐉 D&D 2D CO-OP ЛОББИ (Сервер Holodmash)")
+    st.info("Инструкция: Введите с другом ОДИНАКОВЫЙ код комнаты (например 1111) и РАЗНЫЕ имена.")
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        nm_in = st.text_input("Твое имя", placeholder="Рустам")
+    with c2:
+        rm_in = st.text_input("Код комнаты", value="1111")
+    with c3:
+        cl_in = st.selectbox("Класс героя", ["Воин (42 HP, КБ 16)", "Плут (30 HP, КБ 14)", "Маг (26 HP, КБ 12)"])
 
+    if st.button("⚔️ ВОЙТИ В КОМНАТУ", use_container_width=True):
+        pname = nm_in.strip() or f"Герой_{random.randint(10, 99)}"
+        rcode = rm_in.strip() or "1111"
+        if rcode not in rooms:
+            rooms[rcode] = new_floor(1)
+        room = rooms[rcode]
+        if pname not in room["players"]:
+            free = [(x, y) for y in range(GRID_H) for x in range(GRID_W) if room["grid"][y][x] == 0]
+            px, py = random.choice(free)
+            if "Воин" in cl_in:
+                room["players"][pname] = {"name": pname, "cls": "warrior", "x": px, "y": py, "hp": 42, "max_hp": 42, "ac": 16, "atk": 5, "die": 8, "mana": 2, "max_mana": 2, "potions": 2, "gold": 30}
+            elif "Плут" in cl_in:
+                room["players"][pname] = {"name": pname, "cls": "rogue", "x": px, "y": py, "hp": 30, "max_hp": 30, "ac": 14, "atk": 6, "die": 6, "mana": 3, "max_mana": 3, "potions": 2, "gold": 30}
+            else:
+                room["players"][pname] = {"name": pname, "cls": "mage", "x": px, "y": py, "hp": 26, "max_hp": 26, "ac": 12, "atk": 5, "die": 10, "mana": 4, "max_mana": 4, "potions": 2, "gold": 30}
+            add_log(room, f"✨ {pname} вошел в комнату #{rcode}!")
+        st.session_state.joined = True
+        st.session_state.pname = pname
+        st.session_state.rcode = rcode
+        st.rerun()
+    st.stop()
+
+pname = st.session_state.pname
+rcode = st.session_state.rcode
+if rcode not in rooms:
+    rooms[rcode] = new_floor(1)
+room = rooms[rcode]
+me = room["players"].get(pname)
+
+if not me:
+    st.session_state.joined = False
+    st.rerun()
+
+col_map, col_ui = st.columns([1.7, 1])
+
+@st.fragment(run_every=1.5)
+def live_arena():
+    st.markdown(f"### 🟢 КОМНАТА #{rcode}  |  ЭТАЖ {room['floor']}/3  |  Игроков: {len(room['players'])}")
+    st.markdown(render_svg(room, pname), unsafe_allow_html=True)
+    st.markdown("**Отряд в комнате:**")
+    for pl in room["players"].values():
+        st_txt = f"❤️ {pl['hp']}/{pl['max_hp']} | ✨ {pl['mana']}/{pl['max_mana']} | 🛡️ КБ {pl['ac']} | 💰 {pl['gold']}G" if pl["hp"] > 0 else "💀 ПАЛ В БОЮ"
+        st.write(f"**{pl['name']}** — {st_txt}")
+
+with col_map:
+    live_arena()
+
+with col_ui:
+    st.subheader(f"🎮 Управление: {pname}")
+    _, b_u, _ = st.columns(3)
+    with b_u:
+        if st.button("⬆️ Вверх", use_container_width=True):
+            do_move(room, pname, 0, -1)
+            st.rerun()
+    b_l, b_d, b_r = st.columns(3)
+    with b_l:
+        if st.button("⬅️ Влево", use_container_width=True):
+            do_move(room, pname, -1, 0)
+            st.rerun()
+    with b_d:
+        if st.button("⬇️ Вниз", use_container_width=True):
+            do_move(room, pname, 0, 1)
+            st.rerun()
+    with b_r:
+        if st.button("➡️ Вправо", use_container_width=True):
+            do_move(room, pname, 1, 0)
+            st.rerun()
+
+    st.markdown("---")
+    c_s, c_h = st.columns(2)
+    with c_s:
+        if st.button(f"🔥 Спецприем ({me['mana']})", use_container_width=True):
+            do_skill(room, pname)
+            st.rerun()
+    with c_h:
+        if st.button(f"🧪 Зелье ({me['potions']})", use_container_width=True):
+            do_heal(room, pname)
+            st.rerun()
+
+    st.markdown("**Лавка за золото:**")
+    s1, s2, s3 = st.columns(3)
+    with s1:
+        if st.button("🧪 20G", use_container_width=True) and me["gold"] >= 20:
+            me["gold"] -= 20; me["potions"] += 1; st.rerun()
+    with s2:
+        if st.button("⚔️ +2 (40G)", use_container_width=True) and me["gold"] >= 40:
+            me["gold"] -= 40; me["die"] += 2; st.rerun()
+    with s3:
+        if st.button("🛡️ +1 (45G)", use_container_width=True) and me["gold"] >= 45:
+            me["gold"] -= 45; me["ac"] += 1; st.rerun()
+
+    if 0 >= me["hp"]:
+        if st.button("💖 ВОЗРОДИТЬСЯ", use_container_width=True):
+            me["hp"] = me["max_hp"]; me["mana"] = me["max_mana"]; st.rerun()
+
+    st.markdown("### 📜 Журнал боя:")
+    for line in reversed(room["logs"]):
+        st.caption(line)
+
+    if st.button("🚪 Выйти в лобби", use_container_width=True):
+        st.session_state.joined = False
+        st.rerun()
