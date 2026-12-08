@@ -1,51 +1,9 @@
 import streamlit as st
-import psycopg2
-import json
 import random
-import time
 
 st.set_page_config(page_title="D&D ONLINE | Holodmash Arena", page_icon="🐉", layout="wide")
 
 GRID_W, GRID_H = 12, 9
-
-def get_conn():
-    uri = st.secrets["postgres"]["uri"]
-    return psycopg2.connect(uri)
-
-def init_db():
-    conn = get_conn()
-    cur = conn.cursor()
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS dnd_online (
-            id INT PRIMARY KEY,
-            state_json TEXT
-        )
-    """)
-    cur.execute("SELECT state_json FROM dnd_online WHERE id = 1")
-    row = cur.fetchone()
-    if not row:
-        initial_state = generate_new_world(1)
-        cur.execute("INSERT INTO dnd_online (id, state_json) VALUES (1, %s)", (json.dumps(initial_state),))
-    conn.commit()
-    cur.close()
-    conn.close()
-
-def load_state():
-    conn = get_conn()
-    cur = conn.cursor()
-    cur.execute("SELECT state_json FROM dnd_online WHERE id = 1")
-    data = json.loads(cur.fetchone()[0])
-    cur.close()
-    conn.close()
-    return data
-
-def save_state(state):
-    conn = get_conn()
-    cur = conn.cursor()
-    cur.execute("UPDATE dnd_online SET state_json = %s WHERE id = 1", (json.dumps(state),))
-    conn.commit()
-    cur.close()
-    conn.close()
 
 def generate_new_world(floor_num):
     grid = [[1 for _ in range(GRID_W)] for _ in range(GRID_H)]
@@ -91,6 +49,10 @@ def generate_new_world(floor_num):
         "enemies": enemies,
         "logs": [f"Этаж {floor_num} создан! Ждем героев по сети..."]
     }
+
+@st.cache_resource
+def get_shared_world():
+    return generate_new_world(1)
 def add_log(state, msg):
     state["logs"].append(msg)
     if len(state["logs"]) > 12:
@@ -127,8 +89,7 @@ def enemies_act(state):
             if nx >= 0 and GRID_W > nx and ny >= 0 and GRID_H > ny and state["grid"][ny][nx] == 0 and not occupied:
                 mob["x"], mob["y"] = nx, ny
 
-def process_move(pname, dx, dy):
-    state = load_state()
+def process_move(state, pname, dx, dy):
     p = state["players"].get(pname)
     if not p or 0 >= p["hp"]:
         return
@@ -139,7 +100,6 @@ def process_move(pname, dx, dy):
 
     if any(other["x"] == nx and other["y"] == ny and other["hp"] > 0 and other["name"] != pname for other in state["players"].values()):
         add_log(state, "⚠️ Клетка занята другим игроком!")
-        save_state(state)
         return
 
     target = next((e for e in state["enemies"] if e["x"] == nx and e["y"] == ny), None)
@@ -158,13 +118,15 @@ def process_move(pname, dx, dy):
     elif target["icon"] == "🌀":
         next_fl = state["floor"] + 1
         old_players = state["players"]
-        state = generate_new_world(next_fl)
-        free = [(x, y) for y in range(1, GRID_H - 1) for x in range(1, GRID_W - 1) if state["grid"][y][x] == 0]
+        new_world = generate_new_world(next_fl)
+        free = [(x, y) for y in range(1, GRID_H - 1) for x in range(1, GRID_W - 1) if new_world["grid"][y][x] == 0]
         for pl in old_players.values():
             px, py = free.pop()
             pl["x"], pl["y"] = px, py
             pl["hp"] = min(pl["max_hp"], pl["hp"] + 12)
             pl["mana"] = pl["max_mana"]
+        state.clear()
+        state.update(new_world)
         state["players"] = old_players
         add_log(state, f"🌀 Отряд спустился на ЭТАЖ {next_fl}! Здоровье и мана восстановлены.")
     else:
@@ -187,17 +149,13 @@ def process_move(pname, dx, dy):
             add_log(state, f"🛡️ {pname} промахнулся по {target['name']} [{d20}+{p['atk']} vs {target['ac']}]")
         enemies_act(state)
 
-    save_state(state)
-
-def process_skill(pname):
-    state = load_state()
+def process_skill(state, pname):
     p = state["players"].get(pname)
     if not p or 0 >= p["hp"]:
         return
 
     if 0 >= p["mana"]:
         add_log(state, f"❌ У {pname} закончилась мана/энергия!")
-        save_state(state)
         return
 
     p["mana"] -= 1
@@ -216,10 +174,8 @@ def process_skill(pname):
     else:
         add_log(state, f"💨 {pname} применил спецприем, но враги слишком далеко.")
     enemies_act(state)
-    save_state(state)
 
-def process_heal(pname):
-    state = load_state()
+def process_heal(state, pname):
     p = state["players"].get(pname)
     if not p or 0 >= p["hp"]:
         return
@@ -231,7 +187,6 @@ def process_heal(pname):
         enemies_act(state)
     else:
         add_log(state, f"❌ У {pname} нет зелий!")
-    save_state(state)
 st.markdown("""
     <style>
     .stButton>button {
@@ -252,18 +207,12 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 
-try:
-    init_db()
-except Exception as e:
-    st.error(f"Ошибка подключения к Supabase: {e}")
-    st.stop()
-
-st.title("🐉 D&D ONLINE | Кооперативное подземелье (Supabase Sync)")
+st.title("🐉 D&D ONLINE | Кооперативное подземелье")
 
 if "player_name" not in st.session_state:
     st.session_state.player_name = ""
 
-state = load_state()
+state = get_shared_world()
 
 if not st.session_state.player_name:
     st.subheader("Вход в сетевую комнату")
@@ -287,7 +236,6 @@ if not st.session_state.player_name:
                 else:
                     state["players"][pname] = {"name": pname, "cls": "Маг", "icon": "🔮", "x": px, "y": py, "hp": 25, "max_hp": 25, "ac": 12, "atk": 5, "die": 10, "mana": 4, "max_mana": 4, "potions": 2, "gold": 25}
                 add_log(state, f"✨ Герой {pname} ({state['players'][pname]['cls']}) присоединился к отряду!")
-                save_state(state)
             st.rerun()
         else:
             st.warning("Введи имя героя!")
@@ -336,32 +284,32 @@ with col_ctrl:
     _, b_up, _ = st.columns(3)
     with b_up:
         if st.button("⬆️ Вверх"):
-            process_move(pname, 0, -1)
+            process_move(state, pname, 0, -1)
             st.rerun()
 
     b_left, b_down, b_right = st.columns(3)
     with b_left:
         if st.button("⬅️ Влево"):
-            process_move(pname, -1, 0)
+            process_move(state, pname, -1, 0)
             st.rerun()
     with b_down:
         if st.button("⬇️ Вниз"):
-            process_move(pname, 0, 1)
+            process_move(state, pname, 0, 1)
             st.rerun()
     with b_right:
         if st.button("➡️ Вправо"):
-            process_move(pname, 1, 0)
+            process_move(state, pname, 1, 0)
             st.rerun()
 
     st.markdown("---")
     c_sp, c_hl = st.columns(2)
     with c_sp:
         if st.button(f"🔥 Спецприем ({me['mana']})"):
-            process_skill(pname)
+            process_skill(state, pname)
             st.rerun()
     with c_hl:
         if st.button(f"🧪 Зелье ({me['potions']})"):
-            process_heal(pname)
+            process_heal(state, pname)
             st.rerun()
 
     st.markdown("### 📜 Сетевой журнал боя:")
@@ -371,6 +319,7 @@ with col_ctrl:
     st.markdown("---")
     if st.button("🗑️ Сбросить мир и начать заново (для всех)"):
         new_st = generate_new_world(1)
-        save_state(new_st)
+        state.clear()
+        state.update(new_st)
         st.session_state.player_name = ""
         st.rerun()
