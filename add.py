@@ -292,13 +292,19 @@ st.markdown("""
 # ==================== КОНЕЦ ЧАСТИ 2 ИЗ 7 ====================
 
 
-
-# ==================== НАЧАЛО ЧАСТИ 3 ИЗ 6 ====================
+# ==================== НАЧАЛО ЧАСТИ 3 ИЗ 7 ====================
 ROW_MARKER_CLASS = {
     "Хороший / В работе": "row-green",
     "Надо позвонить": "row-yellow",
     "Плохой / Отказ": "row-red",
     "Непонятно / Новый": "row-gray",
+}
+
+STATUS_BADGES = {
+    "Хороший / В работе": "🟢 Хороший / В работе",
+    "Надо позвонить": "🟡 Надо позвонить",
+    "Плохой / Отказ": "🔴 Плохой / Отказ",
+    "Непонятно / Новый": "⚪ Непонятно / Новый",
 }
 
 def calc_textarea_height(text, min_h=110):
@@ -421,7 +427,12 @@ with tab1:
 
                 r4c1, r4c2 = st.columns(2)
                 category = r4c1.selectbox("⚙️ Направление", options=CATEGORIES, index=0)
-                status_color = r4c2.selectbox("🎨 Цвет карточки", options=list(STATUS_COLORS.keys()), index=3)
+                status_color = r4c2.selectbox(
+                    "🎨 Цвет карточки",
+                    options=list(STATUS_COLORS.keys()),
+                    index=3,
+                    format_func=lambda x: STATUS_BADGES.get(x, x)
+                )
 
                 r5c1, r5c2 = st.columns(2)
                 use_call_date = r5c1.checkbox("📅 Назначить звонок")
@@ -450,7 +461,9 @@ with tab1:
                     conn.commit()
                     st.session_state.saved_notice = f"✔️ Клиент «{fio or phone}» добавлен в раздел «{category}»!"
                     st.rerun()
-# ==================== КОНЕЦ ЧАСТИ 3 ИЗ 6 ====================
+# ==================== КОНЕЦ ЧАСТИ 3 ИЗ 7 ====================
+
+
 
 # ==================== НАЧАЛО ЧАСТИ 4 ИЗ 5 ====================
 with tab2:
