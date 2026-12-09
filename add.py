@@ -69,12 +69,22 @@ CHILLERS_VX = [
 ]
 
 def get_conn():
-    return psycopg2.connect(st.secrets["postgres"]["uri"])
+    pg = st.secrets["postgres"]
+    if "host" in pg:
+        return psycopg2.connect(
+            host=pg["host"],
+            port=pg["port"],
+            dbname=pg["dbname"],
+            user=pg["user"],
+            password=pg["password"],
+            sslmode="require"
+        )
+    return psycopg2.connect(pg["uri"])
 
 def init_and_keepalive():
     conn = get_conn()
     cur = conn.cursor()
-    cur.execute("SELECT 1;")  # Защита от засыпания базы
+    cur.execute("SELECT 1;")
     cur.execute("""
         CREATE TABLE IF NOT EXISTS contacts (
             id SERIAL PRIMARY KEY,
@@ -156,145 +166,6 @@ def build_word_kp(client_name, company_name, model_tuple, lead_days, custom_pric
     buf = BytesIO()
     doc.save(buf)
     return buf.getvalue()
-def export_to_excel_bytes(df):
-    output = BytesIO()
-    with pd.ExcelWriter(output, engine="openpyxl") as writer:
-        df.to_excel(writer, index=False, sheet_name="База ХолодМаш")
-        ws = writer.sheets["База ХолодМаш"]
-        header_fill = PatternFill(start_color="0F172A", end_color="0F172A", fill_type="solid")
-        header_font = Font(color="FFFFFF", bold=True)
-        for col_idx in range(1, len(df.columns) + 1):
-            cell = ws.cell(row=1, column=col_idx)
-            cell.fill = header_fill
-            cell.font = header_font
-        status_col_idx = list(df.columns).index("Статус") + 1
-        for r_idx in range(2, len(df) + 2):
-            st_val = ws.cell(row=r_idx, column=status_col_idx).value
-            hex_c = STATUS_COLORS.get(st_val, ("#FFFFFF", "FFFFFF"))[1]
-            fill = PatternFill(start_color=hex_c, end_color=hex_c, fill_type="solid")
-            for c_idx in range(1, len(df.columns) + 1):
-                c = ws.cell(row=r_idx, column=c_idx)
-                c.fill = fill
-                c.alignment = Alignment(wrap_text=True, vertical="top")
-    return output.getvalue()
-
-try:
-    init_and_keepalive()
-except Exception as e:
-    st.error(f"Ошибка подключения к Supabase: {e}")
-    st.stop()
-
-# Загружаем всю базу один раз за отрисовку страницы
-conn = get_conn()
-cur = conn.cursor()
-cur.execute("""
-    SELECT id, created_at, fio, company, phone, email, city, tkp, need, notes, status_color, category, call_date, image_url
-    FROM contacts ORDER BY id DESC LIMIT 2000
-""")
-ALL_ROWS = cur.fetchall()
-cur.close()
-conn.close()
-
-# Подсчет звонков на сегодня / просроченных
-today_iso = date.today().isoformat()
-due_calls = [r for r in ALL_ROWS if r[12] and r[12] <= today_iso and r[10] != "Плохой / Отказ"]
-
-top_l, top_r = st.columns([3, 1.2])
-with top_l:
-    st.title("❄️ НПО «ХОЛОДМАШ» | Единая CRM-база")
-    st.caption("Синхронизация с Supabase 24/7 • Без паролей • 8 (912) 441-00-22")
-with top_r:
-    if due_calls:
-        st.warning(f"🔥 **Позвонить сегодня / просрочено: {len(due_calls)}**")
-    else:
-        st.success("✅ **На сегодня просроченных звонков нет**")
-
-tab_list, tab_add, tab_calc, tab_import = st.tabs([
-    f"🔍 База клиентов ({len(ALL_ROWS)})",
-    "➕ Новый клиент",
-    "⚡ Подбор ВХ и КП в Word",
-    "📥 Импорт из Excel"
-])
-
-with tab_add:
-    c1, c2 = st.columns(2)
-    with c1:
-        fio = st.text_input("👤 ФИО представителя *", placeholder="Иванов Иван Иванович")
-        company = st.text_input("🏢 Компания", placeholder="ООО Холодмаш")
-        phone = st.text_input("📞 Телефон", placeholder="+7 (912) 441-00-22")
-        email = st.text_input("✉️ Почта (Email)", placeholder="client@mail.ru")
-        city = st.text_input("🌆 Город", placeholder="Ижевск")
-
-    with c2:
-        category = st.selectbox("⚙️ Направление", options=CATEGORIES, index=0)
-        status_color = st.selectbox("🎨 Цвет / Статус сделки", options=list(STATUS_COLORS.keys()), index=3)
-        use_call_date = st.checkbox("📅 Назначить дату следующего звонка")
-        call_date_val = st.date_input("Дата звонка", value=date.today(), disabled=not use_call_date)
-        tkp = st.text_input("📄 Номер ТКП", placeholder="205")
-        need = st.text_area("🎯 Описание / Потребность (ТЗ)", height=80, placeholder="Мощность кВт, температура воды/гликоля...")
-        notes = st.text_area("📝 В разговоре / Заметки", height=80, placeholder="Итоги разговора...")
-        uploaded_file = st.file_uploader("📸 Скриншот переписки (.png, .jpg)", type=["jpg", "jpeg", "png"])
-
-    if st.button("💾 Сохранить клиента в облачную базу", use_container_width=True):
-        if not fio.strip() and not phone.strip():
-            st.error("Укажите хотя бы ФИО или номер телефона!")
-        else:
-            img_data = "-"
-            if uploaded_file is not None:
-                b64 = base64.b64encode(uploaded_file.getvalue()).decode("utf-8")
-                mime = uploaded_file.type or "image/png"
-                img_data = f"data:{mime};base64,{b64}"
-            now_str = datetime.now().strftime("%d.%m.%Y %H:%M")
-            c_date_str = call_date_val.isoformat() if use_call_date else ""
-            conn = get_conn()
-            cur = conn.cursor()
-            cur.execute("""
-                INSERT INTO contacts (fio, city, company, phone, email, tkp, need, notes, status_color, category, call_date, image_url, created_at)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """, (fio.strip(), city.strip(), company.strip(), phone.strip(), email.strip(), tkp.strip(), need.strip(), notes.strip(), status_color, category, c_date_str, img_data, now_str))
-            conn.commit()
-            cur.close()
-            conn.close()
-            st.success(f"✔️ Клиент «{fio or phone}» сохранен в базу!")
-            st.rerun()
-
-with tab_import:
-    st.subheader("📥 Перенос старой таблицы База.xlsx в облако Supabase")
-    st.write("Загрузите ваш файл Excel (`.xlsx`). Программа сама распознает столбцы (ФИО, Компания, Телефон, Почта, Описание, Город, ТКП, В разговоре) и автоматически раскрасит статусы.")
-    xlsx_up = st.file_uploader("Выберите файл Excel (.xlsx)", type=["xlsx"])
-    if xlsx_up is not None:
-        df_in = pd.read_excel(xlsx_up).fillna("")
-        st.write(f"Найдено строк в файле: **{len(df_in)}**")
-        st.dataframe(df_in.head(5), use_container_width=True)
-        if st.button("🚀 Залить всех клиентов в Supabase"):
-            conn = get_conn()
-            cur = conn.cursor()
-            existing_phones = {normalize_phone(r[4]) for r in ALL_ROWS if normalize_phone(r[4])}
-            added_cnt = 0
-            now_str = datetime.now().strftime("%d.%m.%Y %H:%M")
-            for _, row in df_in.iterrows():
-                vals = [str(x).strip() for x in row.tolist()]
-                vals += [""] * (10 - len(vals))
-                fio_i, comp_i, ph_i, em_i, need_i, cat_i, city_i, tkp_i, notes_i, st_i = vals[:10]
-                if not fio_i and not ph_i:
-                    continue
-                norm_p = normalize_phone(ph_i)
-                if norm_p and norm_p in existing_phones:
-                    continue
-                final_st = st_i if st_i in STATUS_COLORS else detect_status_from_text(notes_i, need_i, tkp_i)
-                final_cat = cat_i if cat_i in CATEGORIES else "Чиллеры"
-                cur.execute("""
-                    INSERT INTO contacts (fio, company, phone, email, need, category, city, tkp, notes, status_color, call_date, image_url, created_at)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                """, (fio_i, comp_i, ph_i, em_i, need_i, final_cat, city_i, tkp_i, notes_i, final_st, "", "-", now_str))
-                if norm_p:
-                    existing_phones.add(norm_p)
-                added_cnt += 1
-            conn.commit()
-            cur.close()
-            conn.close()
-            st.success(f"Готово! Успешно перенесено новых клиентов: {added_cnt}")
-            st.rerun()
 with tab_list:
     f1, f2, f3, f4 = st.columns([2, 1, 1, 1])
     with f1:
