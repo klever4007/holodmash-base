@@ -301,7 +301,7 @@ st.markdown("""
 
 
 
-# ==================== НАЧАЛО ЧАСТИ 3 ИЗ 5 ====================
+# ==================== НАЧАЛО ЧАСТИ 3 ИЗ 6 ====================
 ROW_MARKER_CLASS = {
     "Хороший / В работе": "row-green",
     "Надо позвонить": "row-yellow",
@@ -389,64 +389,62 @@ with top_r:
 tab2, tab1, tab4 = st.tabs([
     f"🔍 Поиск по направлениям ({len(ALL_ROWS)})",
     "➕ Внести нового клиента",
-    "📥 Импорт из Excel"
+    "🔄 Скачать базу / Загрузить на сервер"
 ])
 
 with tab1:
-    # Компактный контейнер по центру (не растягивается на весь огромный экран)
     _, form_center, _ = st.columns([0.4, 2.2, 0.4])
     with form_center:
-        st.markdown("<div class='edit-panel-box'>", unsafe_allow_html=True)
-        st.markdown("### ➕ Новый клиент")
+        with st.container(border=True):
+            st.markdown("### ➕ Новый клиент")
 
-        left_box, right_box = st.columns([1.15, 1])
-        with left_box:
-            r1c1, r1c2 = st.columns(2)
-            fio = r1c1.text_input("👤 ФИО", placeholder="Иван Иванович")
-            phone = r1c2.text_input("📞 Телефон", placeholder="+7 (912) 441-00-22")
+            left_box, right_box = st.columns([1.15, 1])
+            with left_box:
+                r1c1, r1c2 = st.columns(2)
+                fio = r1c1.text_input("👤 ФИО", placeholder="Иван Иванович")
+                phone = r1c2.text_input("📞 Телефон", placeholder="+7 (912) 441-00-22")
 
-            r2c1, r2c2 = st.columns(2)
-            company = r2c1.text_input("🏢 Компания", placeholder="ООО Завод")
-            city = r2c2.text_input("🌆 Город", placeholder="Ижевск")
+                r2c1, r2c2 = st.columns(2)
+                company = r2c1.text_input("🏢 Компания", placeholder="ООО Завод")
+                city = r2c2.text_input("🌆 Город", placeholder="Ижевск")
 
-            r3c1, r3c2 = st.columns(2)
-            email = r3c1.text_input("✉️ Email", placeholder="client@mail.ru")
-            tkp = r3c2.text_input("📄 Номер ТКП", placeholder="205")
+                r3c1, r3c2 = st.columns(2)
+                email = r3c1.text_input("✉️ Email", placeholder="client@mail.ru")
+                tkp = r3c2.text_input("📄 Номер ТКП", placeholder="205")
 
-            r4c1, r4c2 = st.columns(2)
-            category = r4c1.selectbox("⚙️ Направление", options=CATEGORIES, index=0)
-            status_color = r4c2.selectbox("🎨 Цвет карточки", options=list(STATUS_COLORS.keys()), index=3)
+                r4c1, r4c2 = st.columns(2)
+                category = r4c1.selectbox("⚙️ Направление", options=CATEGORIES, index=0)
+                status_color = r4c2.selectbox("🎨 Цвет карточки", options=list(STATUS_COLORS.keys()), index=3)
 
-            r5c1, r5c2 = st.columns(2)
-            use_call_date = r5c1.checkbox("📅 Назначить звонок")
-            call_date_val = r5c2.date_input("Дата звонка", value=tomorrow_dt, disabled=not use_call_date)
+                r5c1, r5c2 = st.columns(2)
+                use_call_date = r5c1.checkbox("📅 Назначить звонок")
+                call_date_val = r5c2.date_input("Дата звонка", value=tomorrow_dt, disabled=not use_call_date)
 
-        with right_box:
-            need = st.text_area("🎯 Потребность (ТЗ)", height=115, placeholder="Мощность кВт, температура, хладоноситель...")
-            notes = st.text_area("📝 Важные рабочие заметки", height=115, placeholder="О чем договорились...")
-            uploaded_file = st.file_uploader("📸 Скриншот переписки", type=["jpg", "jpeg", "png"])
+            with right_box:
+                need = st.text_area("🎯 Потребность (ТЗ)", height=115, placeholder="Мощность кВт, температура, хладоноситель...")
+                notes = st.text_area("📝 Важные рабочие заметки", height=115, placeholder="О чем договорились...")
+                uploaded_file = st.file_uploader("📸 Скриншот переписки", type=["jpg", "jpeg", "png"])
 
-        if st.button("🚀 Сохранить в базу", use_container_width=True):
-            if not fio and not phone:
-                st.error("Ошибка: Заполните ФИО или телефон!")
-            else:
-                image_data_url = "-"
-                if uploaded_file is not None:
-                    b64 = base64.b64encode(uploaded_file.getvalue()).decode("utf-8")
-                    ftype = uploaded_file.type if hasattr(uploaded_file, "type") else "image/png"
-                    image_data_url = f"data:{ftype};base64,{b64}"
-                now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
-                c_date_str = call_date_val.isoformat() if use_call_date else ""
-                cursor.execute("""
-                    INSERT INTO contacts (fio, city, company, phone, email, tkp, need, notes, status_color, category, call_date, image_url, created_at, locked_by, locked_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (fio.strip(), city.strip(), company.strip(), phone.strip(), email.strip(), tkp.strip(), need.strip(), notes.strip(), status_color, category, c_date_str, image_data_url, now_str, "", 0.0))
-                conn.commit()
-                st.session_state.saved_notice = f"✔️ Клиент «{fio or phone}» добавлен в раздел «{category}»!"
-                st.rerun()
+            if st.button("🚀 Сохранить в базу", use_container_width=True):
+                if not fio and not phone:
+                    st.error("Ошибка: Заполните ФИО или телефон!")
+                else:
+                    image_data_url = "-"
+                    if uploaded_file is not None:
+                        b64 = base64.b64encode(uploaded_file.getvalue()).decode("utf-8")
+                        ftype = uploaded_file.type if hasattr(uploaded_file, "type") else "image/png"
+                        image_data_url = f"data:{ftype};base64,{b64}"
+                    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+                    c_date_str = call_date_val.isoformat() if use_call_date else ""
+                    cursor.execute("""
+                        INSERT INTO contacts (fio, city, company, phone, email, tkp, need, notes, status_color, category, call_date, image_url, created_at, locked_by, locked_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, (fio.strip(), city.strip(), company.strip(), phone.strip(), email.strip(), tkp.strip(), need.strip(), notes.strip(), status_color, category, c_date_str, image_data_url, now_str, "", 0.0))
+                    conn.commit()
+                    st.session_state.saved_notice = f"✔️ Клиент «{fio or phone}» добавлен в раздел «{category}»!"
+                    st.rerun()
+# ==================== КОНЕЦ ЧАСТИ 3 ИЗ 6 ====================
 
-        st.markdown("</div>", unsafe_allow_html=True)
-# ==================== КОНЕЦ ЧАСТИ 3 ИЗ 5 ====================
 
 # ==================== НАЧАЛО ЧАСТИ 4 ИЗ 5 ====================
 with tab2:
@@ -689,14 +687,36 @@ with tab4:
     _, imp_center, _ = st.columns([0.5, 2, 0.5])
     with imp_center:
         with st.container(border=True):
-            st.markdown("### 📥 Импорт клиентов из Excel")
-            st.caption("Загрузите файл База.xlsx — новые клиенты автоматически распределятся по цветам и направлениям.")
+            st.markdown("### 📥 Скачать базу")
+            st.caption("Выгрузить всех клиентов по всем направлениям одним файлом Excel с цветовой разметкой.")
+            if ALL_ROWS:
+                all_exp_rows = [
+                    [r[2], r[3], r[4], r[5], r[8], r[11] or "Чиллеры", r[6], r[7], r[9], r[10] or "Непонятно / Новый", r[12] or ""]
+                    for r in ALL_ROWS
+                ]
+                df_all_exp = pd.DataFrame(
+                    all_exp_rows,
+                    columns=["ФИО", "Компания", "Телефон", "Почта", "Описание", "Деятельность", "Город", "ТКП", "В разговоре", "Статус", "Дата звонка"]
+                )
+                st.download_button(
+                    label=f"📥 Скачать базу ({len(ALL_ROWS)} клиентов)",
+                    data=export_to_excel_bytes(df_all_exp),
+                    file_name=f"База_ХолодМаш_{date.today().strftime('%d_%m_%Y')}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True
+                )
+            else:
+                st.info("В базе пока нет записей для скачивания.")
+
+        with st.container(border=True):
+            st.markdown("### 📤 Загрузить на сервер новую базу")
+            st.caption("Выберите файл Excel (.xlsx) — новые клиенты добавятся на сервер и распределятся по разделам.")
             xlsx_up = st.file_uploader("Выберите файл Excel (.xlsx)", type=["xlsx"])
             if xlsx_up is not None:
                 df_in = pd.read_excel(xlsx_up).fillna("")
                 st.write(f"Найдено строк в файле: **{len(df_in)}**")
                 st.dataframe(df_in.head(5), use_container_width=True)
-                if st.button("🚀 Перенести клиентов в базу", use_container_width=True):
+                if st.button("🚀 Загрузить на сервер новую базу", use_container_width=True):
                     existing_phones = {normalize_phone(r[4]) for r in ALL_ROWS if normalize_phone(r[4])}
                     added = 0
                     now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -719,9 +739,10 @@ with tab4:
                             existing_phones.add(norm_p)
                         added += 1
                     conn.commit()
-                    st.success(f"Готово! Добавлено клиентов из Excel: {added}")
+                    st.success(f"Готово! Добавлено клиентов на сервер: {added}")
                     st.rerun()
 
 conn.close()
 # ==================== КОНЕЦ ЧАСТИ 6 ИЗ 6 ====================
+
 
