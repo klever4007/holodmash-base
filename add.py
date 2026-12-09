@@ -10,7 +10,6 @@ from openpyxl.styles import Font, PatternFill, Alignment
 
 DB_FILE = "storage.db"
 
-# Спокойные матовые оттенки (добавлен "Нормальный")
 STATUS_COLORS = {
     "Хороший / В работе": ("#E3EFE8", "E3EFE8"),
     "Нормальный": ("#E0ECF8", "E0ECF8"),
@@ -80,13 +79,11 @@ def export_to_excel_bytes(df):
                 c.alignment = Alignment(wrap_text=True, vertical="top")
     return output.getvalue()
 # ==================== КОНЕЦ ЧАСТИ 1 ИЗ 4 ====================
-
 # ==================== НАЧАЛО ЧАСТИ 2 ИЗ 4 ====================
 st.set_page_config(page_title="ХОЛОДМАШ | База клиентов", page_icon="❄️", layout="wide")
 
 st.markdown("""
     <style>
-    /* Убираем двойные рамки (арки) у полей ввода */
     div[data-baseweb="input"], div[data-baseweb="textarea"], div[data-baseweb="select"] > div {
         border-radius: 8px !important;
         border: 1.5px solid #94A3B8 !important;
@@ -101,7 +98,6 @@ st.markdown("""
         box-shadow: none !important;
         background: transparent !important;
     }
-    /* Основные кнопки — спокойный матовый синий */
     .stButton>button {
         background-color: #2B547E !important;
         color: #F8FAFC !important;
@@ -112,7 +108,6 @@ st.markdown("""
     }
     .stButton>button:hover { background-color: #1E3F66 !important; }
 
-    /* Цветные кнопки фильтра в одну линию (5 матовых оттенков) */
     div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) div[data-testid="stElementContainer"]:has(.filter-row-marker) {
         display: none !important;
     }
@@ -146,7 +141,6 @@ st.markdown("""
         border-color: #9AA5B4 !important;
     }
 
-    /* Карточки клиентов в списке (матовые) */
     div[data-testid="stExpander"] {
         border-radius: 10px !important;
         border: 1px solid #CFD8DC !important;
@@ -272,13 +266,12 @@ with tab1:
             st.success(f"✔️ Клиент '{fio or phone}' успешно добавлен в направление '{category}'!")
             st.rerun()
 # ==================== КОНЕЦ ЧАСТИ 2 ИЗ 4 ====================
-
-            # ==================== НАЧАЛО ЧАСТИ 3 ИЗ 4 ====================
+# ==================== НАЧАЛО ЧАСТИ 3 ИЗ 4 ====================
 with tab2:
     search = st.text_input("🔎 Быстрый поиск (ФИО, тел +7/8/-, Город, Компания, кВт)")
 
-    btn_cols = st.columns(4)
     status_keys = list(STATUS_COLORS.keys())
+    btn_cols = st.columns(len(status_keys))
     for idx, st_name in enumerate(status_keys):
         with btn_cols[idx]:
             if idx == 0:
@@ -364,7 +357,6 @@ with tab2:
                                 save_clicked = b1.form_submit_button("💾 Сохранить", use_container_width=True)
                                 del_clicked = b2.form_submit_button("🗑️ Удалить", use_container_width=True)
 # ==================== КОНЕЦ ЧАСТИ 3 ИЗ 4 ====================
-
 # ==================== НАЧАЛО ЧАСТИ 4 ИЗ 4 ====================
                             with c_right:
                                 n_need = st.text_area("🎯 Потребность (ТЗ)", value=need_v or "", height=calc_textarea_height(need_v))
