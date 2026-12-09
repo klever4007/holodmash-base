@@ -335,7 +335,6 @@ with tab1:
 with tab2:
     search = st.text_input("🔎 Быстрый поиск (ФИО, тел +7/8/-, Город, Компания, кВт)")
 
-    # 4 кликабельные цветные кнопки в 1 линию (повторное нажатие сбрасывает фильтр)
     btn_cols = st.columns(4)
     status_keys = list(STATUS_COLORS.keys())
     for idx, st_name in enumerate(status_keys):
@@ -392,7 +391,15 @@ with tab2:
                     rec_id, created_at, fio_v, comp_v, phone_v, email_v, city_v, tkp_v, need_v, notes_v, _, _, _, img_v = rec
                     m_cls = MARKER_CLASS[r_st]
                     call_tag = f" | 📅 {r_cdate}" if r_cdate else ""
-                    with st.expander(f"📋 {fio_v or 'Без имени'} | {comp_v or '-'} | 📞 {phone_v or '-'} ({city_v or '-'}) | ТКП: {tkp_v or '-'}{call_tag}"):
+
+                    # Берем описание из Потребности (или из Заметок, если Потребность пустая)
+                    raw_desc = (need_v or notes_v or "").replace("\n", " ").strip()
+                    short_desc = (raw_desc[:95] + "...") if len(raw_desc) > 95 else raw_desc
+                    desc_tag = f"  —  🎯 {short_desc}" if short_desc else ""
+
+                    header_str = f"📋 {fio_v or 'Без имени'} | {comp_v or '-'} | 📞 {phone_v or '-'} ({city_v or '-'}) | ТКП: {tkp_v or '-'}{call_tag}{desc_tag}"
+
+                    with st.expander(header_str):
                         st.markdown(f"<span class='{m_cls}'></span>", unsafe_allow_html=True)
                         with st.form(key=f"edit_{rec_id}"):
                             c_left, c_right = st.columns([1.15, 1])
@@ -416,6 +423,7 @@ with tab2:
                                 save_clicked = b1.form_submit_button("💾 Сохранить", use_container_width=True)
                                 del_clicked = b2.form_submit_button("🗑️ Удалить", use_container_width=True)
 # ==================== КОНЕЦ ЧАСТИ 3 ИЗ 4 ====================
+
 # ==================== НАЧАЛО ЧАСТИ 4 ИЗ 4 ====================
                             with c_right:
                                 n_need = st.text_area("🎯 Потребность (ТЗ)", value=need_v or "", height=calc_textarea_height(need_v))
