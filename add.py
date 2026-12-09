@@ -1,3 +1,4 @@
+# ==================== НАЧАЛО ЧАСТИ 1 ИЗ 4 ====================
 import re
 import sqlite3
 import base64
@@ -148,7 +149,8 @@ def export_to_excel_bytes(df):
                 c.fill = fill
                 c.alignment = Alignment(wrap_text=True, vertical="top")
     return output.getvalue()
-
+# ==================== КОНЕЦ ЧАСТИ 1 ИЗ 4 ====================
+# ==================== НАЧАЛО ЧАСТИ 2 ИЗ 4 ====================
 st.set_page_config(page_title="ХОЛОДМАШ | База клиентов", page_icon="❄️", layout="wide")
 
 st.markdown("""
@@ -169,19 +171,60 @@ st.markdown("""
     .stButton>button:hover { background-color: #003D82 !important; }
     div[data-testid="stExpander"] {
         border-radius: 12px !important;
-        border: 1px solid #E2E8F0 !important;
-        background-color: #FFFFFF !important;
+        border: 1px solid #CBD5E1 !important;
+        overflow: hidden !important;
+        margin-bottom: 8px !important;
+    }
+    div[data-testid="stExpander"]:has(.marker-green) summary {
+        background-color: #DCFCE7 !important;
+        border-left: 6px solid #16A34A !important;
+    }
+    div[data-testid="stExpander"]:has(.marker-yellow) summary {
+        background-color: #FEF9C3 !important;
+        border-left: 6px solid #CA8A04 !important;
+    }
+    div[data-testid="stExpander"]:has(.marker-red) summary {
+        background-color: #FEE2E2 !important;
+        border-left: 6px solid #DC2626 !important;
+    }
+    div[data-testid="stExpander"]:has(.marker-gray) summary {
+        background-color: #F1F5F9 !important;
+        border-left: 6px solid #64748B !important;
     }
     .status-badge {
-        padding: 4px 10px;
+        padding: 5px 12px;
         border-radius: 8px;
         font-weight: 600;
         font-size: 13px;
         display: inline-block;
         color: #1E293B;
     }
+    .info-box {
+        background-color: #F8FAFC;
+        border: 1px solid #CBD5E1;
+        border-radius: 10px;
+        padding: 10px 12px;
+        margin-bottom: 10px;
+        white-space: pre-wrap;
+        font-size: 14px;
+        line-height: 1.45;
+        color: #0F172A;
+    }
     </style>
 """, unsafe_allow_html=True)
+
+MARKER_CLASS = {
+    "Хороший / В работе": "marker-green",
+    "Надо позвонить": "marker-yellow",
+    "Плохой / Отказ": "marker-red",
+    "Непонятно / Новый": "marker-gray",
+}
+
+def calc_textarea_height(text, min_h=95):
+    if not text:
+        return min_h
+    lines = text.count("\n") + max(1, len(text) // 55) + 1
+    return max(min_h, lines * 24 + 24)
 
 conn, cursor = init_db()
 cursor.execute("SELECT id, created_at, fio, company, phone, email, city, tkp, need, notes, status_color, category, call_date, image_url FROM contacts ORDER BY id DESC")
@@ -224,8 +267,8 @@ with tab1:
         call_date_val = st.date_input("Дата звонка", value=date.today(), disabled=not use_call_date)
         tkp = st.text_input("📄 Номер ТКП", placeholder="205")
 
-    need = st.text_area("🎯 Потребность (ТЗ)", height=75, placeholder="Хладоноситель, мощность...")
-    notes = st.text_area("📝 Важные рабочие заметки", height=75, placeholder="Комментарии...")
+    need = st.text_area("🎯 Потребность (ТЗ)", height=95, placeholder="Хладоноситель, мощность...")
+    notes = st.text_area("📝 Важные рабочие заметки", height=95, placeholder="Комментарии...")
     uploaded_file = st.file_uploader("📸 Скриншот переписки (.jpg, .png)", type=["jpg", "jpeg", "png"])
 
     if st.button("🚀 Сохранить в базу", use_container_width=True):
@@ -246,7 +289,8 @@ with tab1:
             conn.commit()
             st.success(f"✔️ Клиент '{fio or phone}' успешно добавлен в направление '{category}'!")
             st.rerun()
-
+# ==================== КОНЕЦ ЧАСТИ 2 ИЗ 4 ====================
+# ==================== НАЧАЛО ЧАСТИ 3 ИЗ 4 ====================
 with tab2:
     st.subheader("Глобальный архив с фильтрацией по направлениям и цветам")
     f1, f2, f3 = st.columns([2, 1, 1])
@@ -259,7 +303,7 @@ with tab2:
 
     leg_cols = st.columns(4)
     for idx, (st_name, (hex_bg, _)) in enumerate(STATUS_COLORS.items()):
-        leg_cols[idx].markdown(f"<div class='status-badge' style='background:{hex_bg}; width:100%; text-align:center;'>{st_name}</div>", unsafe_allow_html=True)
+        leg_cols[idx].markdown(f"<div class='status-badge' style='background:{hex_bg}; width:100%; text-align:center; border:1px solid #CBD5E1;'>{st_name}</div>", unsafe_allow_html=True)
 
     st.markdown("---")
     sub_tabs = st.tabs([f"📦 {cat}" for cat in CATEGORIES])
@@ -306,10 +350,11 @@ with tab2:
                 for rec, r_st, r_cdate in records:
                     rec_id, created_at, fio_v, comp_v, phone_v, email_v, city_v, tkp_v, need_v, notes_v, _, _, _, img_v = rec
                     hex_bg = STATUS_COLORS[r_st][0]
+                    m_cls = MARKER_CLASS[r_st]
                     call_tag = f" | 📅 Звонок: {r_cdate}" if r_cdate else ""
                     with st.expander(f"📋 {fio_v or 'Без имени'} | {comp_v or '-'} | 📞 {phone_v or '-'} ({city_v or '-'}) | ТКП: {tkp_v or '-'}{call_tag} — [{r_st}]"):
-                        st.markdown(f"<div class='status-badge' style='background:{hex_bg}; margin-bottom:10px;'>Статус: {r_st} • Дата внесения: {created_at or '-'}</div>", unsafe_allow_html=True)
-                        c1, c2 = st.columns([1.3, 1])
+                        st.markdown(f"<span class='{m_cls}'></span><div class='status-badge' style='background:{hex_bg}; margin-bottom:10px; border:1px solid #CBD5E1;'>Статус: {r_st} • Дата внесения: {created_at or '-'}</div>", unsafe_allow_html=True)
+                        c1, c2 = st.columns([1.25, 1])
                         with c1:
                             with st.form(key=f"edit_{rec_id}"):
                                 ec1, ec2 = st.columns(2)
@@ -327,8 +372,8 @@ with tab2:
                                 def_d = date.fromisoformat(r_cdate) if has_d else date.today()
                                 u_dt = ec2.date_input("Дата звонка", value=def_d, key=f"dt_{rec_id}")
 
-                                n_need = st.text_area("Потребность (ТЗ)", value=need_v or "", height=70)
-                                n_notes = st.text_area("Рабочие заметки", value=notes_v or "", height=70)
+                                n_need = st.text_area("Потребность (ТЗ)", value=need_v or "", height=calc_textarea_height(need_v))
+                                n_notes = st.text_area("Рабочие заметки", value=notes_v or "", height=calc_textarea_height(notes_v))
 
                                 b1, b2 = st.columns(2)
                                 if b1.form_submit_button("💾 Сохранить"):
@@ -343,19 +388,22 @@ with tab2:
                                     cursor.execute("DELETE FROM contacts WHERE id=?", (rec_id,))
                                     conn.commit()
                                     st.rerun()
-
+# ==================== КОНЕЦ ЧАСТИ 3 ИЗ 4 ====================
+# ==================== НАЧАЛО ЧАСТИ 4 ИЗ 4 ====================
                         with c2:
                             if phone_v:
+                                st.markdown("**📞 Телефон:**")
                                 st.code(phone_v, language=None)
                             if email_v:
+                                st.markdown("**✉️ Почта:**")
                                 st.code(email_v, language=None)
-                            reply_text = (
-                                f"Добрый день{', ' + fio_v if fio_v else ''}! Меня зовут Рустам, НПО «ХолодМаш» (г. Ижевск).\n"
-                                f"Мы изготавливаем промышленные чиллеры под заказ под ваши задачи.\n"
-                                f"Подскажите, пожалуйста, какие у вас основные параметры (требуемая мощность охлаждения, температура воды или гликоля)?\n"
-                                f"Можем обсудить детали по телефону 8-912-441-00-22, или отправьте запрос на почту holodmash-izh@yandex.ru."
-                            )
-                            st.text_area("Шаблон ответа:", value=reply_text, height=110, key=f"tpl_{rec_id}")
+
+                            st.markdown("**🎯 Потребность (ТЗ):**")
+                            st.markdown(f"<div class='info-box'>{need_v or 'Не заполнено'}</div>", unsafe_allow_html=True)
+
+                            st.markdown("**📝 Описание / Рабочие заметки:**")
+                            st.markdown(f"<div class='info-box'>{notes_v or 'Заметок пока нет'}</div>", unsafe_allow_html=True)
+
                             if isinstance(img_v, str) and img_v.startswith("data:image"):
                                 st.markdown("**📸 Скриншот переписки:**")
                                 st.image(img_v, use_container_width=True)
@@ -420,4 +468,4 @@ with tab4:
             st.rerun()
 
 conn.close()
-
+# ==================== КОНЕЦ ЧАСТИ 4 ИЗ 4 ====================
