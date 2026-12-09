@@ -155,22 +155,61 @@ st.set_page_config(page_title="ХОЛОДМАШ | База клиентов", pa
 
 st.markdown("""
     <style>
-    .stTextInput>div>div>input, .stTextArea>div>div>textarea, .stSelectbox>div>div, .stDateInput>div>div>input {
-        border-radius: 12px !important;
-        border: 1px solid #0056B3 !important;
-        background-color: #FAFAFA !important;
+    /* Убираем двойные рамки (арки) у полей ввода */
+    div[data-baseweb="input"], div[data-baseweb="textarea"], div[data-baseweb="select"] > div {
+        border-radius: 8px !important;
+        border: 1.5px solid #94A3B8 !important;
+        background-color: #FFFFFF !important;
+        box-shadow: none !important;
     }
+    div[data-baseweb="input"]:focus-within, div[data-baseweb="textarea"]:focus-within {
+        border-color: #0056B3 !important;
+    }
+    .stTextInput input, .stTextArea textarea {
+        border: none !important;
+        box-shadow: none !important;
+        background: transparent !important;
+    }
+    /* Основные кнопки */
     .stButton>button {
         background-color: #0056B3 !important;
         color: white !important;
-        border-radius: 12px !important;
+        border-radius: 8px !important;
         border: none !important;
-        font-weight: bold !important;
-        padding: 0.6rem 1rem !important;
+        font-weight: 600 !important;
+        padding: 0.55rem 1rem !important;
     }
     .stButton>button:hover { background-color: #003D82 !important; }
+
+    /* Цветные кнопки фильтра в одну линию */
+    div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) button {
+        width: 100% !important;
+        border-radius: 8px !important;
+        padding: 0.6rem 0.5rem !important;
+        font-weight: 700 !important;
+        color: #1E293B !important;
+        border: 1.5px solid #CBD5E1 !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(1) button {
+        background-color: #DCFCE7 !important;
+        border-color: #16A34A !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(2) button {
+        background-color: #FEF9C3 !important;
+        border-color: #CA8A04 !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(3) button {
+        background-color: #FEE2E2 !important;
+        border-color: #DC2626 !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(4) button {
+        background-color: #F1F5F9 !important;
+        border-color: #64748B !important;
+    }
+
+    /* Карточки клиентов в списке */
     div[data-testid="stExpander"] {
-        border-radius: 12px !important;
+        border-radius: 10px !important;
         border: 1px solid #CBD5E1 !important;
         overflow: hidden !important;
         margin-bottom: 8px !important;
@@ -191,24 +230,14 @@ st.markdown("""
         background-color: #F1F5F9 !important;
         border-left: 6px solid #64748B !important;
     }
-    .status-badge {
-        padding: 5px 12px;
-        border-radius: 8px;
-        font-weight: 600;
-        font-size: 13px;
-        display: inline-block;
-        color: #1E293B;
-    }
-    .info-box {
-        background-color: #F8FAFC;
-        border: 1px solid #CBD5E1;
+    .next-calls-box {
+        background-color: #FFFBEB;
+        border: 1.5px solid #F59E0B;
         border-radius: 10px;
-        padding: 10px 12px;
-        margin-bottom: 10px;
-        white-space: pre-wrap;
-        font-size: 14px;
-        line-height: 1.45;
-        color: #0F172A;
+        padding: 10px 14px;
+        font-size: 13.5px;
+        color: #1E293B;
+        line-height: 1.5;
     }
     </style>
 """, unsafe_allow_html=True)
@@ -220,28 +249,40 @@ MARKER_CLASS = {
     "Непонятно / Новый": "marker-gray",
 }
 
-def calc_textarea_height(text, min_h=95):
+def calc_textarea_height(text, min_h=110):
     if not text:
         return min_h
-    lines = text.count("\n") + max(1, len(text) // 55) + 1
-    return max(min_h, lines * 24 + 24)
+    lines = text.count("\n") + max(1, len(text) // 48) + 1
+    return max(min_h, lines * 25 + 24)
+
+if "active_status_filter" not in st.session_state:
+    st.session_state.active_status_filter = None
 
 conn, cursor = init_db()
 cursor.execute("SELECT id, created_at, fio, company, phone, email, city, tkp, need, notes, status_color, category, call_date, image_url FROM contacts ORDER BY id DESC")
 ALL_ROWS = cursor.fetchall()
 
-today_iso = date.today().isoformat()
-due_calls = [r for r in ALL_ROWS if r[12] and r[12] <= today_iso and r[10] != "Плохой / Отказ"]
+# Сортируем ближайшие запланированные звонки
+upcoming_calls = sorted(
+    [r for r in ALL_ROWS if r[12] and r[10] != "Плохой / Отказ"],
+    key=lambda x: x[12]
+)
 
-top_l, top_r = st.columns([3, 1.2])
+top_l, top_r = st.columns([2.2, 1.5])
 with top_l:
     st.title("❄️ ХОЛОДМАШ | Единая база клиентов")
-    st.caption("Профессиональный инструмент управления контрагентами по направлениям • 8 (912) 441-00-22")
+    st.caption("Управление контрагентами по направлениям • 8 (912) 441-00-22")
 with top_r:
-    if due_calls:
-        st.warning(f"🔥 **Позвонить сегодня / просрочено: {len(due_calls)}**")
+    if upcoming_calls:
+        lines_html = ["<b>📅 Следующие звонки:</b>"]
+        for r in upcoming_calls[:4]:
+            d_fmt = datetime.strptime(r[12], "%Y-%m-%d").strftime("%d.%m.%Y") if "-" in r[12] else r[12]
+            c_name = r[2] or r[3] or "Клиент"
+            c_phone = r[4] or "без номера"
+            lines_html.append(f"• <b>{d_fmt}</b> — {c_name} (<code>{c_phone}</code>)")
+        st.markdown(f"<div class='next-calls-box'>{'<br>'.join(lines_html)}</div>", unsafe_allow_html=True)
     else:
-        st.success("✅ **На сегодня просроченных звонков нет**")
+        st.markdown("<div class='next-calls-box'><b>📅 Следующие звонки:</b><br>Запланированных звонков пока нет</div>", unsafe_allow_html=True)
 
 tab1, tab2, tab3, tab4 = st.tabs([
     "➕ Внести нового клиента",
@@ -292,24 +333,29 @@ with tab1:
 # ==================== КОНЕЦ ЧАСТИ 2 ИЗ 4 ====================
 # ==================== НАЧАЛО ЧАСТИ 3 ИЗ 4 ====================
 with tab2:
-    st.subheader("Глобальный архив с фильтрацией по направлениям и цветам")
-    f1, f2, f3 = st.columns([2, 1, 1])
-    with f1:
-        search = st.text_input("🔎 Быстрый поиск (ФИО, тел +7/8/-, Город, Компания, кВт)")
-    with f2:
-        st_filter = st.selectbox("Цвет / Статус:", ["Все"] + list(STATUS_COLORS.keys()))
-    with f3:
-        call_filter = st.selectbox("Звонки:", ["Все", "🔥 Позвонить сегодня / просрочено", "С назначенной датой"])
+    search = st.text_input("🔎 Быстрый поиск (ФИО, тел +7/8/-, Город, Компания, кВт)")
 
-    leg_cols = st.columns(4)
-    for idx, (st_name, (hex_bg, _)) in enumerate(STATUS_COLORS.items()):
-        leg_cols[idx].markdown(f"<div class='status-badge' style='background:{hex_bg}; width:100%; text-align:center; border:1px solid #CBD5E1;'>{st_name}</div>", unsafe_allow_html=True)
+    # 4 кликабельные цветные кнопки в 1 линию (повторное нажатие сбрасывает фильтр)
+    btn_cols = st.columns(4)
+    status_keys = list(STATUS_COLORS.keys())
+    for idx, st_name in enumerate(status_keys):
+        with btn_cols[idx]:
+            if idx == 0:
+                st.markdown("<span class='filter-row-marker'></span>", unsafe_allow_html=True)
+            is_active = (st.session_state.active_status_filter == st_name)
+            btn_label = f"✓ {st_name}" if is_active else st_name
+            if st.button(btn_label, key=f"fbtn_{idx}", use_container_width=True):
+                if is_active:
+                    st.session_state.active_status_filter = None
+                else:
+                    st.session_state.active_status_filter = st_name
+                st.rerun()
 
-    st.markdown("---")
     sub_tabs = st.tabs([f"📦 {cat}" for cat in CATEGORIES])
 
     q_lower = search.lower().strip()
     q_phone = normalize_phone(search)
+    active_flt = st.session_state.active_status_filter
 
     for i, cat in enumerate(CATEGORIES):
         with sub_tabs[i]:
@@ -321,11 +367,7 @@ with tab2:
                 r_st = r[10] if r[10] in STATUS_COLORS else "Непонятно / Новый"
                 r_cdate = r[12] or ""
 
-                if st_filter != "Все" and r_st != st_filter:
-                    continue
-                if call_filter == "🔥 Позвонить сегодня / просрочено" and not (r_cdate and r_cdate <= today_iso):
-                    continue
-                if call_filter == "С назначенной датой" and not r_cdate:
+                if active_flt and r_st != active_flt:
                     continue
                 if q_lower:
                     text_blob = " ".join(str(x or "") for x in r[2:10]).lower()
@@ -339,24 +381,22 @@ with tab2:
                 exp_rows = [[r[2], r[3], r[4], r[5], r[8], cat, r[6], r[7], r[9], r_st, r_cdate] for r, r_st, r_cdate in records]
                 df_excel = pd.DataFrame(exp_rows, columns=["ФИО", "Компания", "Телефон", "Почта", "Описание", "Деятельность", "Город", "ТКП", "В разговоре", "Статус", "Дата звонка"])
                 st.download_button(
-                    label=f"📥 Скачать список '{cat}' в Excel (.xlsx) с цветами ({len(records)})",
+                    label=f"📥 Скачать список '{cat}' в Excel (.xlsx) ({len(records)})",
                     data=export_to_excel_bytes(df_excel),
                     file_name=f"baza_{cat}.xlsx",
                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     key=f"dl_{i}"
                 )
-                st.markdown("---")
 
                 for rec, r_st, r_cdate in records:
                     rec_id, created_at, fio_v, comp_v, phone_v, email_v, city_v, tkp_v, need_v, notes_v, _, _, _, img_v = rec
-                    hex_bg = STATUS_COLORS[r_st][0]
                     m_cls = MARKER_CLASS[r_st]
-                    call_tag = f" | 📅 Звонок: {r_cdate}" if r_cdate else ""
-                    with st.expander(f"📋 {fio_v or 'Без имени'} | {comp_v or '-'} | 📞 {phone_v or '-'} ({city_v or '-'}) | ТКП: {tkp_v or '-'}{call_tag} — [{r_st}]"):
-                        st.markdown(f"<span class='{m_cls}'></span><div class='status-badge' style='background:{hex_bg}; margin-bottom:10px; border:1px solid #CBD5E1;'>Статус: {r_st} • Дата внесения: {created_at or '-'}</div>", unsafe_allow_html=True)
-                        c1, c2 = st.columns([1.25, 1])
-                        with c1:
-                            with st.form(key=f"edit_{rec_id}"):
+                    call_tag = f" | 📅 {r_cdate}" if r_cdate else ""
+                    with st.expander(f"📋 {fio_v or 'Без имени'} | {comp_v or '-'} | 📞 {phone_v or '-'} ({city_v or '-'}) | ТКП: {tkp_v or '-'}{call_tag}"):
+                        st.markdown(f"<span class='{m_cls}'></span>", unsafe_allow_html=True)
+                        with st.form(key=f"edit_{rec_id}"):
+                            c_left, c_right = st.columns([1.15, 1])
+                            with c_left:
                                 ec1, ec2 = st.columns(2)
                                 n_fio = ec1.text_input("ФИО", value=fio_v or "")
                                 n_comp = ec2.text_input("Компания", value=comp_v or "")
@@ -365,48 +405,38 @@ with tab2:
                                 n_city = ec1.text_input("Город", value=city_v or "")
                                 n_tkp = ec2.text_input("ТКП", value=tkp_v or "")
                                 n_cat = ec1.selectbox("Направление", CATEGORIES, index=CATEGORIES.index(cat))
-                                n_st = ec2.selectbox("Цвет / Статус", list(STATUS_COLORS.keys()), index=list(STATUS_COLORS.keys()).index(r_st))
+                                n_st = ec2.selectbox("Цвет карточки", status_keys, index=status_keys.index(r_st))
 
                                 has_d = bool(r_cdate)
                                 u_chk = ec1.checkbox("Назначить звонок", value=has_d, key=f"chk_{rec_id}")
                                 def_d = date.fromisoformat(r_cdate) if has_d else date.today()
                                 u_dt = ec2.date_input("Дата звонка", value=def_d, key=f"dt_{rec_id}")
 
-                                n_need = st.text_area("Потребность (ТЗ)", value=need_v or "", height=calc_textarea_height(need_v))
-                                n_notes = st.text_area("Рабочие заметки", value=notes_v or "", height=calc_textarea_height(notes_v))
-
                                 b1, b2 = st.columns(2)
-                                if b1.form_submit_button("💾 Сохранить"):
-                                    fin_d = u_dt.isoformat() if u_chk else ""
-                                    cursor.execute("""
-                                        UPDATE contacts SET fio=?, company=?, phone=?, email=?, city=?, tkp=?, category=?, status_color=?, call_date=?, need=?, notes=?
-                                        WHERE id=?
-                                    """, (n_fio, n_comp, n_phone, n_email, n_city, n_tkp, n_cat, n_st, fin_d, n_need, n_notes, rec_id))
-                                    conn.commit()
-                                    st.rerun()
-                                if b2.form_submit_button("🗑️ Удалить"):
-                                    cursor.execute("DELETE FROM contacts WHERE id=?", (rec_id,))
-                                    conn.commit()
-                                    st.rerun()
+                                save_clicked = b1.form_submit_button("💾 Сохранить", use_container_width=True)
+                                del_clicked = b2.form_submit_button("🗑️ Удалить", use_container_width=True)
 # ==================== КОНЕЦ ЧАСТИ 3 ИЗ 4 ====================
 # ==================== НАЧАЛО ЧАСТИ 4 ИЗ 4 ====================
-                        with c2:
-                            if phone_v:
-                                st.markdown("**📞 Телефон:**")
-                                st.code(phone_v, language=None)
-                            if email_v:
-                                st.markdown("**✉️ Почта:**")
-                                st.code(email_v, language=None)
+                            with c_right:
+                                n_need = st.text_area("🎯 Потребность (ТЗ)", value=need_v or "", height=calc_textarea_height(need_v))
+                                n_notes = st.text_area("📝 Рабочие заметки / Описание", value=notes_v or "", height=calc_textarea_height(notes_v))
 
-                            st.markdown("**🎯 Потребность (ТЗ):**")
-                            st.markdown(f"<div class='info-box'>{need_v or 'Не заполнено'}</div>", unsafe_allow_html=True)
+                                if isinstance(img_v, str) and img_v.startswith("data:image"):
+                                    st.markdown("**📸 Скриншот переписки:**")
+                                    st.image(img_v, use_container_width=True)
 
-                            st.markdown("**📝 Описание / Рабочие заметки:**")
-                            st.markdown(f"<div class='info-box'>{notes_v or 'Заметок пока нет'}</div>", unsafe_allow_html=True)
-
-                            if isinstance(img_v, str) and img_v.startswith("data:image"):
-                                st.markdown("**📸 Скриншот переписки:**")
-                                st.image(img_v, use_container_width=True)
+                            if save_clicked:
+                                fin_d = u_dt.isoformat() if u_chk else ""
+                                cursor.execute("""
+                                    UPDATE contacts SET fio=?, company=?, phone=?, email=?, city=?, tkp=?, category=?, status_color=?, call_date=?, need=?, notes=?
+                                    WHERE id=?
+                                """, (n_fio, n_comp, n_phone, n_email, n_city, n_tkp, n_cat, n_st, fin_d, n_need, n_notes, rec_id))
+                                conn.commit()
+                                st.rerun()
+                            if del_clicked:
+                                cursor.execute("DELETE FROM contacts WHERE id=?", (rec_id,))
+                                conn.commit()
+                                st.rerun()
             else:
                 st.info(f"В направлении '{cat}' пока нет записей по выбранным фильтрам.")
 
