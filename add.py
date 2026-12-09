@@ -150,21 +150,30 @@ st.markdown("""
         background-color: #ECEFF3 !important;
     }
 
+    /* Плашка клиента: текст строго от левого края с переносом строк */
     div[data-testid="stElementContainer"]:has(.row-marker) + div[data-testid="stElementContainer"] button {
         width: 100% !important;
-        text-align: left !important;
+        display: flex !important;
         justify-content: flex-start !important;
+        align-items: center !important;
+        text-align: left !important;
         border-radius: 10px !important;
         border: 2px solid #1E293B !important;
-        padding: 11px 15px !important;
+        padding: 11px 16px !important;
         color: #111827 !important;
         font-weight: 500 !important;
         font-size: 14.5px !important;
         margin-bottom: 4px !important;
+        white-space: normal !important;
+        height: auto !important;
+        min-height: 46px !important;
     }
+    div[data-testid="stElementContainer"]:has(.row-marker) + div[data-testid="stElementContainer"] button > div,
     div[data-testid="stElementContainer"]:has(.row-marker) + div[data-testid="stElementContainer"] button p {
-        text-align: left !important;
         width: 100% !important;
+        text-align: left !important;
+        justify-content: flex-start !important;
+        margin: 0 !important;
     }
     div[data-testid="stElementContainer"]:has(.row-green) + div[data-testid="stElementContainer"] button {
         background-color: #E3EFE8 !important;
@@ -195,6 +204,7 @@ st.markdown("""
     div[data-testid="stElementContainer"]:has(.call-btn-marker) + div[data-testid="stElementContainer"] button:hover {
         background-color: #EFE7D1 !important;
     }
+    div[data-testid="stElementContainer"]:has(.call-btn-marker) + div[data-testid="stElementContainer"] button > div,
     div[data-testid="stElementContainer"]:has(.call-btn-marker) + div[data-testid="stElementContainer"] button p {
         text-align: right !important;
         width: 100% !important;
@@ -210,6 +220,7 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 # ==================== КОНЕЦ ЧАСТИ 2 ИЗ 5 ====================
+
 
 # ==================== НАЧАЛО ЧАСТИ 3 ИЗ 5 ====================
 ROW_MARKER_CLASS = {
