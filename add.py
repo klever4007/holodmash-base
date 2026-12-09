@@ -299,8 +299,6 @@ st.markdown("""
 # ==================== КОНЕЦ ЧАСТИ 2 ИЗ 6 ====================
 
 
-
-
 # ==================== НАЧАЛО ЧАСТИ 3 ИЗ 6 ====================
 ROW_MARKER_CLASS = {
     "Хороший / В работе": "row-green",
@@ -353,9 +351,24 @@ parsed_calls.sort(key=lambda x: x[0])
 
 top_l, top_r = st.columns([2.1, 1.6])
 with top_l:
-    st.title("❄️ ХОЛОДМАШ | Единая база клиентов")
+    st.markdown("""
+        <div style="display:flex; align-items:center; gap:14px; padding:4px 0 8px 0;">
+            <svg width="52" height="52" viewBox="0 0 64 64" fill="none" xmlns="http://w3.org">
+                <rect width="64" height="64" rx="14" fill="#2B547E"/>
+                <rect x="3" y="3" width="58" height="58" rx="11" stroke="#93C5FD" stroke-width="1.5" stroke-opacity="0.5"/>
+                <path d="M32 12V52M14.7 22L49.3 42M49.3 22L14.7 42" stroke="#E0F2FE" stroke-width="3.2" stroke-linecap="round"/>
+                <path d="M27 16L32 21L37 16M27 48L32 43L37 48M17 27L23 26L21 20M47 37L41 38L43 44M43 20L41 26L47 27M21 44L23 38L17 37" stroke="#7DD3FC" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="32" cy="32" r="5" fill="#2B547E" stroke="#FFFFFF" stroke-width="2.5"/>
+            </svg>
+            <div>
+                <div style="font-size:26px; font-weight:800; color:#1E293B; line-height:1.15; letter-spacing:-0.3px;">ХОЛОДМАШ</div>
+                <div style="font-size:14px; font-weight:500; color:#64748B; margin-top:2px;">Единая CRM-база клиентов • г. Ижевск</div>
+            </div>
+        </div>
+    """, unsafe_allow_html=True)
+
 with top_r:
-    st.markdown("<div style='text-align:right; font-weight:700; font-size:15px; margin-bottom:6px; color:#1E293B;'>📅 Следующие звонки (нажмите, чтобы открыть):</div>", unsafe_allow_html=True)
+    st.markdown("<div style='text-align:right; font-weight:700; font-size:14.5px; margin-bottom:6px; color:#1E293B;'>📅 Следующие звонки (нажмите, чтобы открыть):</div>", unsafe_allow_html=True)
     if parsed_calls:
         for d_obj, r in parsed_calls[:5]:
             c_id = r[0]
@@ -444,7 +457,6 @@ with tab1:
                     st.session_state.saved_notice = f"✔️ Клиент «{fio or phone}» добавлен в раздел «{category}»!"
                     st.rerun()
 # ==================== КОНЕЦ ЧАСТИ 3 ИЗ 6 ====================
-
 
 # ==================== НАЧАЛО ЧАСТИ 4 ИЗ 5 ====================
 with tab2:
@@ -631,7 +643,7 @@ with tab2:
                                 )
 # ==================== КОНЕЦ ЧАСТИ 5 ИЗ 6 ====================
 
-# ==================== НАЧАЛО ЧАСТИ 6 ИЗ 6 ====================
+# ==================== НАЧАЛО ЧАСТИ 6 ИЗ 7 ====================
                                 if close_pressed or (row_clicked and is_open):
                                     if has_changes:
                                         st.session_state.confirm_exit_id = rec_id
@@ -681,8 +693,21 @@ with tab2:
                                     st.session_state.saved_notice = "🗑️ Карточка клиента удалена."
                                     st.rerun()
             else:
-                st.info(f"В направлении '{cat}' пока нет записей по выбранным фильтрам.")
-
+                st.markdown(f"""
+                    <div style="text-align:center; padding:32px 16px; background:#F8FAFC; border:1.5px dashed #CBD5E1; border-radius:12px; margin-top:8px;">
+                        <svg width="56" height="56" viewBox="0 0 64 64" fill="none" xmlns="http://w3.org">
+                            <rect x="10" y="14" width="44" height="36" rx="6" fill="#E2E8F0"/>
+                            <path d="M10 22H54" stroke="#94A3B8" stroke-width="2"/>
+                            <circle cx="16" cy="18" r="1.5" fill="#64748B"/>
+                            <circle cx="21" cy="18" r="1.5" fill="#64748B"/>
+                            <path d="M26 36H38M32 30V42" stroke="#64748B" stroke-width="2.5" stroke-linecap="round"/>
+                        </svg>
+                        <div style="font-size:15px; font-weight:600; color:#475569; margin-top:8px;">В разделе «{cat}» пока нет записей</div>
+                        <div style="font-size:13px; color:#94A3B8; margin-top:2px;">Добавьте клиента во второй вкладке или сбросьте фильтр</div>
+                    </div>
+                """, unsafe_allow_html=True)
+# ==================== КОНЕЦ ЧАСТИ 6 ИЗ 7 ====================
+# ==================== НАЧАЛО ЧАСТИ 7 ИЗ 7 ====================
 with tab4:
     _, imp_center, _ = st.columns([0.2, 2.6, 0.2])
     with imp_center:
@@ -690,7 +715,16 @@ with tab4:
 
         with col_dl:
             with st.container(border=True):
-                st.markdown("#### 📥 Скачать базу")
+                st.markdown("""
+                    <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px;">
+                        <svg width="38" height="38" viewBox="0 0 48 48" fill="none" xmlns="http://w3.org">
+                            <rect width="48" height="48" rx="10" fill="#E3EFE8"/>
+                            <path d="M24 12V30M24 30L17 23M24 30L31 23" stroke="#2E6F40" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M14 35H34" stroke="#2E6F40" stroke-width="3" stroke-linecap="round"/>
+                        </svg>
+                        <div style="font-size:18px; font-weight:700; color:#1E293B;">Скачать базу</div>
+                    </div>
+                """, unsafe_allow_html=True)
                 st.caption("Выгрузить всех клиентов по всем направлениям одним файлом Excel с цветовой разметкой.")
                 if ALL_ROWS:
                     all_exp_rows = [
@@ -713,7 +747,16 @@ with tab4:
 
         with col_ul:
             with st.container(border=True):
-                st.markdown("#### 📤 Загрузить на сервер новую базу")
+                st.markdown("""
+                    <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px;">
+                        <svg width="38" height="38" viewBox="0 0 48 48" fill="none" xmlns="http://w3.org">
+                            <rect width="48" height="48" rx="10" fill="#E0ECF8"/>
+                            <path d="M24 32V14M24 14L17 21M24 14L31 21" stroke="#2B547E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M14 35H34" stroke="#2B547E" stroke-width="3" stroke-linecap="round"/>
+                        </svg>
+                        <div style="font-size:18px; font-weight:700; color:#1E293B;">Загрузить на сервер новую базу</div>
+                    </div>
+                """, unsafe_allow_html=True)
                 st.info("⚠️ **ПРИ ЗАГРУЗКЕ ФАЙЛА НОВЫЕ КЛИЕНТЫ СОЕДИНЯТСЯ С ИМЕЮЩЕЙСЯ БАЗОЙ (ДУБЛИКАТЫ ПО НОМЕРУ ТЕЛЕФОНА БУДУТ ПРОПУЩЕНЫ, СТАРЫЕ ЗАПИСИ НЕ УДАЛЯТСЯ).**")
                 xlsx_up = st.file_uploader("Выберите файл Excel (.xlsx)", type=["xlsx"])
                 if xlsx_up is not None:
@@ -747,7 +790,8 @@ with tab4:
                         st.rerun()
 
 conn.close()
-# ==================== КОНЕЦ ЧАСТИ 6 ИЗ 6 ====================
+# ==================== КОНЕЦ ЧАСТИ 7 ИЗ 7 ====================
+
 
 
 
