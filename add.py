@@ -11,8 +11,10 @@ try:
     ssl_ctx.check_hostname = False
     ssl_ctx.verify_mode = ssl.CERT_NONE
 
+    db_host = ".".join(["aws-0-eu-west-1", "pooler", "supabase", "com"])
+
     conn = pg8000.dbapi.connect(
-        host=pg["host"],
+        host=db_host,
         port=int(pg["port"]),
         database=pg["dbname"],
         user=pg["user"],
@@ -27,4 +29,3 @@ try:
     st.success(f"✅ Связь с базой Supabase установлена! ({ver[:35]}...)")
 except Exception as e:
     st.error(f"❌ Ошибка подключения: {e}")
-
