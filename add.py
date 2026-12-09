@@ -94,16 +94,16 @@ def export_to_excel_bytes(df):
 # ==================== КОНЕЦ ЧАСТИ 1 ИЗ 5 ====================
 
 # ==================== НАЧАЛО ЧАСТИ 2 ИЗ 7 ====================
-FAVICON_SVG = (
-    "data:image/svg+xml,"
-    "%3Csvg xmlns='http://w3.org' viewBox='0 0 64 64'%3E"
-    "%3Crect width='64' height='64' rx='14' fill='%23273870'/%3E"
-    "%3Cpath d='M8 48 L22 32 L29 39 L44 16 L56 48 Z' fill='%23FFFFFF'/%3E"
-    "%3Cpath d='M15 48 L22 39 L29 45 L35 38 L44 27 L51 48 Z' fill='%23273870'/%3E"
-    "%3C/svg%3E"
-)
+from PIL import Image, ImageDraw
 
-st.set_page_config(page_title="НПО • Холодмаш | База клиентов", page_icon=FAVICON_SVG, layout="wide")
+def make_favicon():
+    img = Image.new("RGBA", (64, 64), (39, 56, 112, 255))
+    draw = ImageDraw.Draw(img)
+    draw.polygon([(6, 50), (21, 31), (29, 39), (44, 14), (58, 50)], fill=(255, 255, 255, 255))
+    draw.polygon([(14, 50), (21, 39), (29, 46), (36, 38), (44, 26), (52, 50)], fill=(39, 56, 112, 255))
+    return img
+
+st.set_page_config(page_title="НПО • Холодмаш | База клиентов", page_icon=make_favicon(), layout="wide")
 
 st.markdown("""
     <style>
@@ -318,6 +318,7 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 # ==================== КОНЕЦ ЧАСТИ 2 ИЗ 7 ====================
+
 
 
 # ==================== НАЧАЛО ЧАСТИ 3 ИЗ 7 ====================
