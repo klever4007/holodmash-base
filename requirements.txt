@@ -1,11 +1,4 @@
-[postgres]
-host = "https://supabase.com"
-port = 6543
-dbname = "postgres"
-user = "postgres.nnbgapxfwnigpmjypqem"
-password = "PXauRF165nbNTZse"
 streamlit
-psycopg2-binary
+pg8000
 pandas
 openpyxl
-python-docx
