@@ -201,7 +201,7 @@ st.markdown("""
     }
 
     .edit-panel-box {
-        border: 2px solid #1E293B;
+        border: 2.5px solid #2B547E;
         border-radius: 10px;
         padding: 16px;
         background-color: #FFFFFF;
@@ -210,6 +210,7 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 # ==================== КОНЕЦ ЧАСТИ 2 ИЗ 5 ====================
+
 # ==================== НАЧАЛО ЧАСТИ 3 ИЗ 5 ====================
 ROW_MARKER_CLASS = {
     "Хороший / В работе": "row-green",
@@ -234,8 +235,8 @@ if "confirm_exit_id" not in st.session_state:
     st.session_state.confirm_exit_id = None
 if "saved_notice" not in st.session_state:
     st.session_state.saved_notice = ""
-if "jump_category" not in st.session_state:
-    st.session_state.jump_category = None
+if "scroll_to_edit" not in st.session_state:
+    st.session_state.scroll_to_edit = False
 
 conn, cursor = init_db()
 cursor.execute("""
@@ -264,7 +265,6 @@ with top_r:
     if parsed_calls:
         for d_obj, r in parsed_calls[:5]:
             c_id = r[0]
-            c_cat = r[11] if r[11] in CATEGORIES else "Другое"
             c_st = r[10] if r[10] in STATUS_COLORS else "Непонятно / Новый"
             d_fmt = d_obj.strftime("%d.%m.%Y")
             if d_obj == today_dt:
@@ -286,24 +286,18 @@ with top_r:
                 st.session_state.editing_id = c_id
                 st.session_state.confirm_exit_id = None
                 st.session_state.active_status_filter = None
-                st.session_state.jump_category = c_cat
+                st.session_state.scroll_to_edit = True
                 st.session_state[f"draft_st_{c_id}"] = c_st
                 st.rerun()
     else:
         st.markdown("<div style='text-align:right; color:#64748B; font-size:14px;'>Запланированных звонков пока нет</div>", unsafe_allow_html=True)
 
-if st.session_state.jump_category:
-    tab2, tab1, tab4 = st.tabs([
-        f"🔍 Поиск по направлениям ({len(ALL_ROWS)})",
-        "➕ Внести нового клиента",
-        "📥 Импорт из Excel"
-    ])
-else:
-    tab1, tab2, tab4 = st.tabs([
-        "➕ Внести нового клиента",
-        f"🔍 Поиск по направлениям ({len(ALL_ROWS)})",
-        "📥 Импорт из Excel"
-    ])
+# Порядок вкладок зафиксирован навсегда и никогда не меняется местами
+tab2, tab1, tab4 = st.tabs([
+    f"🔍 Поиск по направлениям ({len(ALL_ROWS)})",
+    "➕ Внести нового клиента",
+    "📥 Импорт из Excel"
+])
 
 with tab1:
     st.subheader("Форма добавления")
@@ -345,6 +339,7 @@ with tab1:
             st.success(f"✔️ Клиент '{fio or phone}' успешно добавлен!")
             st.rerun()
 # ==================== КОНЕЦ ЧАСТИ 3 ИЗ 5 ====================
+
 # ==================== НАЧАЛО ЧАСТИ 4 ИЗ 5 ====================
 with tab2:
     if st.session_state.saved_notice:
@@ -365,20 +360,37 @@ with tab2:
                 st.session_state.active_status_filter = None if is_active else st_name
                 st.rerun()
 
-    ordered_cats = list(CATEGORIES)
-    if st.session_state.jump_category in ordered_cats:
-        j_cat = st.session_state.jump_category
-        ordered_cats.remove(j_cat)
-        ordered_cats.insert(0, j_cat)
-        st.session_state.jump_category = None
-
-    sub_tabs = st.tabs([f"📦 {cat}" for cat in ordered_cats])
+    # Фиксированный порядок направлений (никогда не прыгает)
+    sub_tabs = st.tabs([f"📦 {cat}" for cat in CATEGORIES])
 
     q_lower = search.lower().strip()
     q_phone = normalize_phone(search)
     active_flt = st.session_state.active_status_filter
 
-    for i, cat in enumerate(ordered_cats):
+    # Если нажали на звонок сверху — автоматически переключаемся на вкладку направления этого клиента и прокручиваем к нему
+    if st.session_state.scroll_to_edit and st.session_state.editing_id:
+        target_row = next((x for x in ALL_ROWS if x[0] == st.session_state.editing_id), None)
+        target_cat = target_row[11] if (target_row and target_row[11] in CATEGORIES) else "Другое"
+        target_tab_idx = CATEGORIES.index(target_cat)
+        st.session_state.scroll_to_edit = False
+        st.components.v1.html(f"""
+            <script>
+            setTimeout(function() {{
+                const doc = window.parent.document;
+                const tabLists = doc.querySelectorAll('div[data-baseweb="tab-list"]');
+                if (tabLists.length > 1) {{
+                    const subTabs = tabLists[1].querySelectorAll('button[role="tab"]');
+                    if (subTabs[{target_tab_idx}]) subTabs[{target_tab_idx}].click();
+                }}
+                setTimeout(function() {{
+                    const panel = doc.querySelector('.edit-panel-box');
+                    if (panel) panel.scrollIntoView({{behavior: 'smooth', block: 'center'}});
+                }}, 250);
+            }}, 150);
+            </script>
+        """, height=0)
+
+    for i, cat in enumerate(CATEGORIES):
         with sub_tabs[i]:
             records = []
             for r in ALL_ROWS:
@@ -437,6 +449,7 @@ with tab2:
                             st.session_state[f"draft_st_{rec_id}"] = r_st
                             st.rerun()
 # ==================== КОНЕЦ ЧАСТИ 4 ИЗ 5 ====================
+
 # ==================== НАЧАЛО ЧАСТИ 5 ИЗ 5 ====================
                     if st.session_state.editing_id == rec_id and not is_locked_by_other:
                         cursor.execute("UPDATE contacts SET locked_at=? WHERE id=? AND locked_by=?", (now_ts, rec_id, my_token))
