@@ -1,4 +1,8 @@
 streamlit
+pandas
+openpyxl
+python-docx
+streamlit
 pg8000
 pandas
 openpyxl
