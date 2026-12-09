@@ -391,44 +391,59 @@ tab2, tab1, tab4 = st.tabs([
 ])
 
 with tab1:
-    st.subheader("Форма добавления")
-    col1, col2 = st.columns(2)
-    with col1:
-        fio = st.text_input("👤 ФИО представителя", placeholder="Иванов Иван Иванович")
-        city = st.text_input("🌆 Город", placeholder="Москва")
-        company = st.text_input("🏢 Компания / Организация", placeholder="ООО Холодмаш-Чиллер")
-        phone = st.text_input("📞 Телефон", placeholder="+7 (912) 441-00-22")
-        email = st.text_input("✉️ Электронная почта (Email)", placeholder="info@holodmash-chiller.ru")
+    # Компактный контейнер по центру (не растягивается на весь огромный экран)
+    _, form_center, _ = st.columns([0.4, 2.2, 0.4])
+    with form_center:
+        st.markdown("<div class='edit-panel-box'>", unsafe_allow_html=True)
+        st.markdown("### ➕ Новый клиент")
 
-    with col2:
-        category = st.selectbox("⚙️ Направление оборудования", options=CATEGORIES, index=0)
-        status_color = st.selectbox("🎨 Цвет / Статус сделки", options=list(STATUS_COLORS.keys()), index=3)
-        use_call_date = st.checkbox("📅 Назначить дату следующего звонка")
-        call_date_val = st.date_input("Дата звонка", value=tomorrow_dt, disabled=not use_call_date)
-        tkp = st.text_input("📄 Номер ТКП", placeholder="205")
+        left_box, right_box = st.columns([1.15, 1])
+        with left_box:
+            r1c1, r1c2 = st.columns(2)
+            fio = r1c1.text_input("👤 ФИО", placeholder="Иван Иванович")
+            phone = r1c2.text_input("📞 Телефон", placeholder="+7 (912) 441-00-22")
 
-    need = st.text_area("🎯 Потребность (ТЗ)", height=95, placeholder="Хладоноситель, мощность...")
-    notes = st.text_area("📝 Важные рабочие заметки", height=95, placeholder="Комментарии...")
-    uploaded_file = st.file_uploader("📸 Скриншот переписки (.jpg, .png)", type=["jpg", "jpeg", "png"])
+            r2c1, r2c2 = st.columns(2)
+            company = r2c1.text_input("🏢 Компания", placeholder="ООО Завод")
+            city = r2c2.text_input("🌆 Город", placeholder="Ижевск")
 
-    if st.button("🚀 Сохранить в базу", use_container_width=True):
-        if not fio and not phone:
-            st.error("Ошибка: Заполните ФИО или телефон!")
-        else:
-            image_data_url = "-"
-            if uploaded_file is not None:
-                b64 = base64.b64encode(uploaded_file.getvalue()).decode("utf-8")
-                ftype = uploaded_file.type if hasattr(uploaded_file, "type") else "image/png"
-                image_data_url = f"data:{ftype};base64,{b64}"
-            now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
-            c_date_str = call_date_val.isoformat() if use_call_date else ""
-            cursor.execute("""
-                INSERT INTO contacts (fio, city, company, phone, email, tkp, need, notes, status_color, category, call_date, image_url, created_at, locked_by, locked_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (fio.strip(), city.strip(), company.strip(), phone.strip(), email.strip(), tkp.strip(), need.strip(), notes.strip(), status_color, category, c_date_str, image_data_url, now_str, "", 0.0))
-            conn.commit()
-            st.success(f"✔️ Клиент '{fio or phone}' успешно добавлен!")
-            st.rerun()
+            r3c1, r3c2 = st.columns(2)
+            email = r3c1.text_input("✉️ Email", placeholder="client@mail.ru")
+            tkp = r3c2.text_input("📄 Номер ТКП", placeholder="205")
+
+            r4c1, r4c2 = st.columns(2)
+            category = r4c1.selectbox("⚙️ Направление", options=CATEGORIES, index=0)
+            status_color = r4c2.selectbox("🎨 Цвет карточки", options=list(STATUS_COLORS.keys()), index=3)
+
+            r5c1, r5c2 = st.columns(2)
+            use_call_date = r5c1.checkbox("📅 Назначить звонок")
+            call_date_val = r5c2.date_input("Дата звонка", value=tomorrow_dt, disabled=not use_call_date)
+
+        with right_box:
+            need = st.text_area("🎯 Потребность (ТЗ)", height=115, placeholder="Мощность кВт, температура, хладоноситель...")
+            notes = st.text_area("📝 Важные рабочие заметки", height=115, placeholder="О чем договорились...")
+            uploaded_file = st.file_uploader("📸 Скриншот переписки", type=["jpg", "jpeg", "png"])
+
+        if st.button("🚀 Сохранить в базу", use_container_width=True):
+            if not fio and not phone:
+                st.error("Ошибка: Заполните ФИО или телефон!")
+            else:
+                image_data_url = "-"
+                if uploaded_file is not None:
+                    b64 = base64.b64encode(uploaded_file.getvalue()).decode("utf-8")
+                    ftype = uploaded_file.type if hasattr(uploaded_file, "type") else "image/png"
+                    image_data_url = f"data:{ftype};base64,{b64}"
+                now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+                c_date_str = call_date_val.isoformat() if use_call_date else ""
+                cursor.execute("""
+                    INSERT INTO contacts (fio, city, company, phone, email, tkp, need, notes, status_color, category, call_date, image_url, created_at, locked_by, locked_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (fio.strip(), city.strip(), company.strip(), phone.strip(), email.strip(), tkp.strip(), need.strip(), notes.strip(), status_color, category, c_date_str, image_data_url, now_str, "", 0.0))
+                conn.commit()
+                st.session_state.saved_notice = f"✔️ Клиент «{fio or phone}» добавлен в раздел «{category}»!"
+                st.rerun()
+
+        st.markdown("</div>", unsafe_allow_html=True)
 # ==================== КОНЕЦ ЧАСТИ 3 ИЗ 5 ====================
 
 # ==================== НАЧАЛО ЧАСТИ 4 ИЗ 5 ====================
