@@ -259,6 +259,98 @@ with tab1:
             st.success(f"✔️ Клиент '{fio or phone}' успешно добавлен в направление '{category}'!")
             st.rerun()
 # ==================== КОНЕЦ ЧАСТИ 2 ИЗ 4 ====================
+            # ==================== НАЧАЛО ЧАСТИ 3 ИЗ 4 ====================
+with tab2:
+    search = st.text_input("🔎 Быстрый поиск (ФИО, тел +7/8/-, Город, Компания, кВт)")
+
+    btn_cols = st.columns(4)
+    status_keys = list(STATUS_COLORS.keys())
+    for idx, st_name in enumerate(status_keys):
+        with btn_cols[idx]:
+            if idx == 0:
+                st.markdown("<span class='filter-row-marker'></span>", unsafe_allow_html=True)
+            is_active = (st.session_state.active_status_filter == st_name)
+            btn_label = f"✓ {st_name}" if is_active else st_name
+            if st.button(btn_label, key=f"fbtn_{idx}", use_container_width=True):
+                if is_active:
+                    st.session_state.active_status_filter = None
+                else:
+                    st.session_state.active_status_filter = st_name
+                st.rerun()
+
+    sub_tabs = st.tabs([f"📦 {cat}" for cat in CATEGORIES])
+
+    q_lower = search.lower().strip()
+    q_phone = normalize_phone(search)
+    active_flt = st.session_state.active_status_filter
+
+    for i, cat in enumerate(CATEGORIES):
+        with sub_tabs[i]:
+            records = []
+            for r in ALL_ROWS:
+                r_cat = r[11] if r[11] in CATEGORIES else "Другое"
+                if r_cat != cat:
+                    continue
+                r_st = r[10] if r[10] in STATUS_COLORS else "Непонятно / Новый"
+                r_cdate = r[12] or ""
+
+                if active_flt and r_st != active_flt:
+                    continue
+                if q_lower:
+                    text_blob = " ".join(str(x or "") for x in r[2:10]).lower()
+                    r_phone = normalize_phone(r[4])
+                    phone_hit = bool(q_phone and len(q_phone) >= 3 and q_phone in r_phone)
+                    if not (q_lower in text_blob or phone_hit):
+                        continue
+                records.append((r, r_st, r_cdate))
+
+            if records:
+                exp_rows = [[r[2], r[3], r[4], r[5], r[8], cat, r[6], r[7], r[9], r_st, r_cdate] for r, r_st, r_cdate in records]
+                df_excel = pd.DataFrame(exp_rows, columns=["ФИО", "Компания", "Телефон", "Почта", "Описание", "Деятельность", "Город", "ТКП", "В разговоре", "Статус", "Дата звонка"])
+                st.download_button(
+                    label=f"📥 Скачать список '{cat}' в Excel (.xlsx) ({len(records)})",
+                    data=export_to_excel_bytes(df_excel),
+                    file_name=f"baza_{cat}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    key=f"dl_{i}"
+                )
+
+                for rec, r_st, r_cdate in records:
+                    rec_id, created_at, fio_v, comp_v, phone_v, email_v, city_v, tkp_v, need_v, notes_v, _, _, _, img_v = rec
+                    m_cls = MARKER_CLASS[r_st]
+                    call_tag = f" | 📅 {r_cdate}" if r_cdate else ""
+
+                    raw_desc = (need_v or notes_v or "").replace("\n", " ").strip()
+                    short_desc = (raw_desc[:95] + "...") if len(raw_desc) > 95 else raw_desc
+                    desc_tag = f"  —  🎯 {short_desc}" if short_desc else ""
+
+                    header_str = f"📋 {fio_v or 'Без имени'} | {comp_v or '-'} | 📞 {phone_v or '-'} ({city_v or '-'}) | ТКП: {tkp_v or '-'}{call_tag}{desc_tag}"
+
+                    with st.expander(header_str):
+                        st.markdown(f"<span class='{m_cls}'></span>", unsafe_allow_html=True)
+                        with st.form(key=f"edit_{rec_id}"):
+                            c_left, c_right = st.columns([1.15, 1])
+                            with c_left:
+                                ec1, ec2 = st.columns(2)
+                                n_fio = ec1.text_input("ФИО", value=fio_v or "")
+                                n_comp = ec2.text_input("Компания", value=comp_v or "")
+                                n_phone = ec1.text_input("Телефон", value=phone_v or "")
+                                n_email = ec2.text_input("Email", value=email_v or "")
+                                n_city = ec1.text_input("Город", value=city_v or "")
+                                n_tkp = ec2.text_input("ТКП", value=tkp_v or "")
+                                n_cat = ec1.selectbox("Направление", CATEGORIES, index=CATEGORIES.index(cat))
+                                n_st = ec2.selectbox("Цвет карточки", status_keys, index=status_keys.index(r_st))
+
+                                has_d = bool(r_cdate)
+                                u_chk = ec1.checkbox("Назначить звонок", value=has_d, key=f"chk_{rec_id}")
+                                def_d = date.fromisoformat(r_cdate) if has_d else date.today()
+                                u_dt = ec2.date_input("Дата звонка", value=def_d, key=f"dt_{rec_id}")
+
+                                b1, b2 = st.columns(2)
+                                save_clicked = b1.form_submit_button("💾 Сохранить", use_container_width=True)
+                                del_clicked = b2.form_submit_button("🗑️ Удалить", use_container_width=True)
+# ==================== КОНЕЦ ЧАСТИ 3 ИЗ 4 ====================
+
 # ==================== НАЧАЛО ЧАСТИ 4 ИЗ 4 ====================
                             with c_right:
                                 n_need = st.text_area("🎯 Потребность (ТЗ)", value=need_v or "", height=calc_textarea_height(need_v))
