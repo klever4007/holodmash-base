@@ -1,18 +1,20 @@
 import re
 import base64
 from io import BytesIO
-from datetime import datetime
+from datetime import datetime, date
 import streamlit as st
 import pandas as pd
 import psycopg2
 from openpyxl.styles import Font, PatternFill, Alignment
+from docx import Document
+from docx.shared import Pt, RGBColor
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 st.set_page_config(page_title="НПО «ХолодМаш» | Единая CRM-база", page_icon="❄️", layout="wide")
 
-# Фирменный стиль НПО «ХолодМаш»
 st.markdown("""
 <style>
-    .stTextInput>div>div>input, .stTextArea>div>div>textarea, .stSelectbox>div>div {
+    .stTextInput>div>div>input, .stTextArea>div>div>textarea, .stSelectbox>div>div, .stDateInput>div>div>input {
         border-radius: 10px !important;
         border: 1px solid #0284C7 !important;
         background-color: #F8FAFC !important;
@@ -23,11 +25,9 @@ st.markdown("""
         border-radius: 10px !important;
         border: none !important;
         font-weight: 600 !important;
-        padding: 0.55rem 1rem !important;
+        padding: 0.5rem 1rem !important;
     }
-    .stButton>button:hover {
-        background-color: #0369A1 !important;
-    }
+    .stButton>button:hover { background-color: #0369A1 !important; }
     .status-badge {
         padding: 4px 10px;
         border-radius: 8px;
@@ -68,37 +68,26 @@ CHILLERS_VX = [
     ("ВХ-208", 208.3, 92.0, 40.0, "3400×1800×2400", 1250, "3 560 000 ₽"),
 ]
 
-
 def get_conn():
     return psycopg2.connect(st.secrets["postgres"]["uri"])
 
-
-def init_db():
+def init_and_keepalive():
     conn = get_conn()
     cur = conn.cursor()
+    cur.execute("SELECT 1;")  # Защита от засыпания базы
     cur.execute("""
         CREATE TABLE IF NOT EXISTS contacts (
             id SERIAL PRIMARY KEY,
-            fio TEXT,
-            city TEXT,
-            company TEXT,
-            phone TEXT,
-            email TEXT,
-            tkp TEXT,
-            need TEXT,
-            notes TEXT,
-            status_color TEXT,
-            category TEXT,
-            image_url TEXT,
-            created_at TEXT
+            fio TEXT, city TEXT, company TEXT, phone TEXT, email TEXT,
+            tkp TEXT, need TEXT, notes TEXT, status_color TEXT,
+            category TEXT, call_date TEXT, image_url TEXT, created_at TEXT
         )
     """)
-    for col in ["phone", "tkp", "status_color", "category"]:
+    for col in ["phone", "tkp", "status_color", "category", "call_date"]:
         cur.execute(f"ALTER TABLE contacts ADD COLUMN IF NOT EXISTS {col} TEXT")
     conn.commit()
     cur.close()
     conn.close()
-
 
 def normalize_phone(text):
     digits = re.sub(r"\D", "", str(text or ""))
@@ -106,7 +95,67 @@ def normalize_phone(text):
         return digits[1:]
     return digits
 
+def detect_status_from_text(notes_str, need_str, tkp_str):
+    txt = f"{notes_str} {need_str}".lower()
+    if any(w in txt for w in ["не сможем", "не делаем", "не надо", "китай", "неприятный", "забил", "не влазим"]):
+        return "Плохой / Отказ"
+    if any(w in txt for w in ["позвонить", "набрать", "январ", "весной", "не взял", "не дозвонился", "созвон", "вторник", "квартал"]):
+        return "Надо позвонить"
+    if any(w in txt for w in ["продали", "купили", "приобрел", "хороший", "ткп", "сделал", "меряют"]) or str(tkp_str).strip():
+        return "Хороший / В работе"
+    return "Непонятно / Новый"
 
+def build_word_kp(client_name, company_name, model_tuple, lead_days, custom_price):
+    doc = Document()
+    h = doc.add_paragraph()
+    h.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    r_title = h.add_run("НПО «ХОЛОДМАШ»\n")
+    r_title.bold = True
+    r_title.font.size = Pt(18)
+    r_title.font.color.rgb = RGBColor(2, 132, 199)
+    r_sub = h.add_run("Завод-изготовитель промышленного холодильного оборудования\nг. Ижевск, ул. Красноармейская, д. 74, оф. 4 | Тел.: 8 (912) 441-00-22 | E-mail: holodmash-izh@yandex.ru")
+    r_sub.font.size = Pt(9)
+    r_sub.font.color.rgb = RGBColor(100, 116, 139)
+
+    p_head = doc.add_paragraph()
+    p_head.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r_kp = p_head.add_run(f"\nКОММЕРЧЕСКОЕ ПРЕДЛОЖЕНИЕ от {datetime.now().strftime('%d.%m.%Y')} г.")
+    r_kp.bold = True
+    r_kp.font.size = Pt(14)
+
+    to_whom = f"Кому: {company_name} ({client_name})" if company_name else f"Кому: {client_name or 'Заказчику'}"
+    doc.add_paragraph(f"{to_whom}\nОборудование: Промышленный чиллер серии ВХ — модель {model_tuple[0]}").runs[0].bold = True
+
+    table = doc.add_table(rows=1, cols=2)
+    table.style = "Table Grid"
+    hdr_cells = table.rows[0].cells
+    hdr_cells[0].text = "Технический параметр"
+    hdr_cells[1].text = "Значение"
+
+    specs = [
+        ("Модель установки", model_tuple[0]),
+        ("Холодопроизводительность (при +12/+7 °C)", f"{model_tuple[1]} кВт"),
+        ("Установленная электрическая мощность", f"{model_tuple[2]} кВт"),
+        ("Номинальный расход хладоносителя", f"{model_tuple[3]} м³/час"),
+        ("Хладагент", "R507 (фреон 507)"),
+        ("Габаритные размеры (Д×Ш×В)", f"{model_tuple[4]} мм"),
+        ("Масса установки", f"{model_tuple[5]} кг"),
+        ("Срок изготовления", f"{lead_days} рабочих дней"),
+        ("Стоимость оборудования", custom_price or model_tuple[6]),
+    ]
+    for param, val in specs:
+        row_cells = table.add_row().cells
+        row_cells[0].text = param
+        row_cells[1].text = str(val)
+
+    doc.add_paragraph(
+        "\nВ базовую комплектацию входят: датчик защиты испарителя от замерзания, трубная обвязка из полипропилена, "
+        "электрощит на компонентах Dekraft, паспорт и руководство для автономного запуска.\n\n"
+        "С уважением, специалист отдела продаж НПО «ХолодМаш» — Рустам\nТелефон: 8-912-441-00-22 | Почта: holodmash-izh@yandex.ru"
+    )
+    buf = BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
 def export_to_excel_bytes(df):
     output = BytesIO()
     with pd.ExcelWriter(output, engine="openpyxl") as writer:
@@ -129,17 +178,43 @@ def export_to_excel_bytes(df):
                 c.alignment = Alignment(wrap_text=True, vertical="top")
     return output.getvalue()
 
-
 try:
-    init_db()
+    init_and_keepalive()
 except Exception as e:
     st.error(f"Ошибка подключения к Supabase: {e}")
     st.stop()
 
-st.title("❄️ НПО «ХОЛОДМАШ» | Облачная CRM-база")
-st.caption("Синхронизация с Supabase 24/7 • Доступ с ПК и телефона • 8 (912) 441-00-22")
+# Загружаем всю базу один раз за отрисовку страницы
+conn = get_conn()
+cur = conn.cursor()
+cur.execute("""
+    SELECT id, created_at, fio, company, phone, email, city, tkp, need, notes, status_color, category, call_date, image_url
+    FROM contacts ORDER BY id DESC LIMIT 2000
+""")
+ALL_ROWS = cur.fetchall()
+cur.close()
+conn.close()
 
-tab_add, tab_list, tab_calc = st.tabs(["➕ Новый клиент", "🔍 База клиентов (поиск и цвета)", "⚡ Подбор чиллеров ВХ"])
+# Подсчет звонков на сегодня / просроченных
+today_iso = date.today().isoformat()
+due_calls = [r for r in ALL_ROWS if r[12] and r[12] <= today_iso and r[10] != "Плохой / Отказ"]
+
+top_l, top_r = st.columns([3, 1.2])
+with top_l:
+    st.title("❄️ НПО «ХОЛОДМАШ» | Единая CRM-база")
+    st.caption("Синхронизация с Supabase 24/7 • Без паролей • 8 (912) 441-00-22")
+with top_r:
+    if due_calls:
+        st.warning(f"🔥 **Позвонить сегодня / просрочено: {len(due_calls)}**")
+    else:
+        st.success("✅ **На сегодня просроченных звонков нет**")
+
+tab_list, tab_add, tab_calc, tab_import = st.tabs([
+    f"🔍 База клиентов ({len(ALL_ROWS)})",
+    "➕ Новый клиент",
+    "⚡ Подбор ВХ и КП в Word",
+    "📥 Импорт из Excel"
+])
 
 with tab_add:
     c1, c2 = st.columns(2)
@@ -153,9 +228,11 @@ with tab_add:
     with c2:
         category = st.selectbox("⚙️ Направление", options=CATEGORIES, index=0)
         status_color = st.selectbox("🎨 Цвет / Статус сделки", options=list(STATUS_COLORS.keys()), index=3)
+        use_call_date = st.checkbox("📅 Назначить дату следующего звонка")
+        call_date_val = st.date_input("Дата звонка", value=date.today(), disabled=not use_call_date)
         tkp = st.text_input("📄 Номер ТКП", placeholder="205")
-        need = st.text_area("🎯 Описание / Потребность (ТЗ)", height=90, placeholder="Мощность кВт, температура воды/гликоля...")
-        notes = st.text_area("📝 В разговоре / Заметки", height=90, placeholder="Когда перезвонить, итоги разговора...")
+        need = st.text_area("🎯 Описание / Потребность (ТЗ)", height=80, placeholder="Мощность кВт, температура воды/гликоля...")
+        notes = st.text_area("📝 В разговоре / Заметки", height=80, placeholder="Итоги разговора...")
         uploaded_file = st.file_uploader("📸 Скриншот переписки (.png, .jpg)", type=["jpg", "jpeg", "png"])
 
     if st.button("💾 Сохранить клиента в облачную базу", use_container_width=True):
@@ -168,83 +245,122 @@ with tab_add:
                 mime = uploaded_file.type or "image/png"
                 img_data = f"data:{mime};base64,{b64}"
             now_str = datetime.now().strftime("%d.%m.%Y %H:%M")
+            c_date_str = call_date_val.isoformat() if use_call_date else ""
             conn = get_conn()
             cur = conn.cursor()
             cur.execute("""
-                INSERT INTO contacts (fio, city, company, phone, email, tkp, need, notes, status_color, category, image_url, created_at)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """, (fio.strip(), city.strip(), company.strip(), phone.strip(), email.strip(), tkp.strip(), need.strip(), notes.strip(), status_color, category, img_data, now_str))
+                INSERT INTO contacts (fio, city, company, phone, email, tkp, need, notes, status_color, category, call_date, image_url, created_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """, (fio.strip(), city.strip(), company.strip(), phone.strip(), email.strip(), tkp.strip(), need.strip(), notes.strip(), status_color, category, c_date_str, img_data, now_str))
             conn.commit()
             cur.close()
             conn.close()
-            st.success(f"✔️ Клиент «{fio or phone}» сохранен в базу Supabase!")
-with tab_list:
-    f1, f2, f3 = st.columns([2, 1, 1])
-    with f1:
-        search_q = st.text_input("🔎 Поиск (ФИО, телефон в любом формате +7/8/-, город, компания, кВт):")
-    with f2:
-        cat_filter = st.selectbox("Направление:", ["Все направления"] + CATEGORIES)
-    with f3:
-        st_filter = st.selectbox("Цвет / Статус:", ["Все статусы"] + list(STATUS_COLORS.keys()))
+            st.success(f"✔️ Клиент «{fio or phone}» сохранен в базу!")
+            st.rerun()
 
-    # Легенда цветов
+with tab_import:
+    st.subheader("📥 Перенос старой таблицы База.xlsx в облако Supabase")
+    st.write("Загрузите ваш файл Excel (`.xlsx`). Программа сама распознает столбцы (ФИО, Компания, Телефон, Почта, Описание, Город, ТКП, В разговоре) и автоматически раскрасит статусы.")
+    xlsx_up = st.file_uploader("Выберите файл Excel (.xlsx)", type=["xlsx"])
+    if xlsx_up is not None:
+        df_in = pd.read_excel(xlsx_up).fillna("")
+        st.write(f"Найдено строк в файле: **{len(df_in)}**")
+        st.dataframe(df_in.head(5), use_container_width=True)
+        if st.button("🚀 Залить всех клиентов в Supabase"):
+            conn = get_conn()
+            cur = conn.cursor()
+            existing_phones = {normalize_phone(r[4]) for r in ALL_ROWS if normalize_phone(r[4])}
+            added_cnt = 0
+            now_str = datetime.now().strftime("%d.%m.%Y %H:%M")
+            for _, row in df_in.iterrows():
+                vals = [str(x).strip() for x in row.tolist()]
+                vals += [""] * (10 - len(vals))
+                fio_i, comp_i, ph_i, em_i, need_i, cat_i, city_i, tkp_i, notes_i, st_i = vals[:10]
+                if not fio_i and not ph_i:
+                    continue
+                norm_p = normalize_phone(ph_i)
+                if norm_p and norm_p in existing_phones:
+                    continue
+                final_st = st_i if st_i in STATUS_COLORS else detect_status_from_text(notes_i, need_i, tkp_i)
+                final_cat = cat_i if cat_i in CATEGORIES else "Чиллеры"
+                cur.execute("""
+                    INSERT INTO contacts (fio, company, phone, email, need, category, city, tkp, notes, status_color, call_date, image_url, created_at)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """, (fio_i, comp_i, ph_i, em_i, need_i, final_cat, city_i, tkp_i, notes_i, final_st, "", "-", now_str))
+                if norm_p:
+                    existing_phones.add(norm_p)
+                added_cnt += 1
+            conn.commit()
+            cur.close()
+            conn.close()
+            st.success(f"Готово! Успешно перенесено новых клиентов: {added_cnt}")
+            st.rerun()
+with tab_list:
+    f1, f2, f3, f4 = st.columns([2, 1, 1, 1])
+    with f1:
+        search_q = st.text_input("🔎 Поиск (ФИО, тел +7/8/-, город, кВт):")
+    with f2:
+        cat_filter = st.selectbox("Направление:", ["Все"] + CATEGORIES)
+    with f3:
+        st_filter = st.selectbox("Цвет / Статус:", ["Все"] + list(STATUS_COLORS.keys()))
+    with f4:
+        call_filter = st.selectbox("Звонки:", ["Все клиенты", "🔥 Позвонить сегодня / просрочено", "С назначенной датой"])
+
     leg_cols = st.columns(4)
     for idx, (st_name, (hex_bg, _)) in enumerate(STATUS_COLORS.items()):
         leg_cols[idx].markdown(f"<div class='status-badge' style='background:{hex_bg}; width:100%; text-align:center;'>{st_name}</div>", unsafe_allow_html=True)
 
     st.markdown("---")
 
-    conn = get_conn()
-    cur = conn.cursor()
-    cur.execute("""
-        SELECT id, created_at, fio, company, phone, email, city, tkp, need, notes, status_color, category, image_url
-        FROM contacts ORDER BY id DESC LIMIT 1000
-    """)
-    rows = cur.fetchall()
-    cur.close()
-    conn.close()
-
     q_lower = search_q.lower().strip()
     q_phone = normalize_phone(search_q)
 
     filtered = []
-    for r in rows:
-        r_cat = r[11] or "Чиллеры"
+    for r in ALL_ROWS:
+        r_cat = r[11] if r[11] in CATEGORIES else "Чиллеры"
         r_st = r[10] if r[10] in STATUS_COLORS else "Непонятно / Новый"
-        if cat_filter != "Все направления" and r_cat != cat_filter:
+        r_cdate = r[12] or ""
+
+        if cat_filter != "Все" and r_cat != cat_filter:
             continue
-        if st_filter != "Все статусы" and r_st != st_filter:
+        if st_filter != "Все" and r_st != st_filter:
             continue
+        if call_filter == "🔥 Позвонить сегодня / просрочено" and not (r_cdate and r_cdate <= today_iso):
+            continue
+        if call_filter == "С назначенной датой" and not r_cdate:
+            continue
+
         if q_lower:
             text_blob = " ".join(str(x or "") for x in r[2:10]).lower()
             r_phone = normalize_phone(r[4])
             phone_hit = bool(q_phone and len(q_phone) >= 3 and q_phone in r_phone)
             if not (q_lower in text_blob or phone_hit):
                 continue
-        filtered.append((r, r_cat, r_st))
+        filtered.append((r, r_cat, r_st, r_cdate))
 
-    st.write(f"Найдено клиентов: **{len(filtered)}**")
+    st.write(f"Показано клиентов: **{len(filtered)}**")
 
     if filtered:
         export_rows = [
-            [r[2], r[3], r[4], r[5], r[8], r[11], r[6], r[7], r[9], r_st]
-            for r, _, r_st in filtered
+            [r[2], r[3], r[4], r[5], r[8], r_cat, r[6], r[7], r[9], r_st, r_cdate]
+            for r, r_cat, r_st, r_cdate in filtered
         ]
-        df_exp = pd.DataFrame(export_rows, columns=["ФИО", "Компания", "Телефон", "Почта", "Описание", "Деятельность", "Город", "ТКП", "В разговоре", "Статус"])
+        df_exp = pd.DataFrame(export_rows, columns=["ФИО", "Компания", "Телефон", "Почта", "Описание", "Деятельность", "Город", "ТКП", "В разговоре", "Статус", "Дата звонка"])
         st.download_button(
-            label="📊 Скачать текущую выборку в Excel (.xlsx) с цветами",
+            label="📊 Скачать выборку в Excel (.xlsx) с цветами",
             data=export_to_excel_bytes(df_exp),
             file_name="База_ХолодМаш.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         )
 
-    for r, r_cat, r_st in filtered:
-        rec_id, created_at, fio_v, comp_v, phone_v, email_v, city_v, tkp_v, need_v, notes_v, _, _, img_v = r
+    for r, r_cat, r_st, r_cdate in filtered:
+        rec_id, created_at, fio_v, comp_v, phone_v, email_v, city_v, tkp_v, need_v, notes_v, _, _, _, img_v = r
         hex_bg = STATUS_COLORS[r_st][0]
-        header_line = f"{fio_v or 'Без имени'} | {comp_v or '-'} | 📞 {phone_v or '-'} | 🌆 {city_v or '-'} | ТКП: {tkp_v or '-'} — [{r_st}]"
+        call_tag = f" | 📅 Звонок: {r_cdate}" if r_cdate else ""
+        header_line = f"{fio_v or 'Без имени'} | {comp_v or '-'} | 📞 {phone_v or '-'} | 🌆 {city_v or '-'} | ТКП: {tkp_v or '-'}{call_tag} — [{r_st}]"
 
         with st.expander(header_line):
-            st.markdown(f"<div class='status-badge' style='background:{hex_bg}; margin-bottom:10px;'>Статус: {r_st} • Направление: {r_cat} • Добавлен: {created_at or '-'}</div>", unsafe_allow_html=True)
+            st.markdown(f"<div class='status-badge' style='background:{hex_bg}; margin-bottom:10px;'>Статус: {r_st} • {r_cat}{call_tag} • Создан: {created_at or '-'}</div>", unsafe_allow_html=True)
             col_left, col_right = st.columns([1.3, 1])
 
             with col_left:
@@ -256,25 +372,32 @@ with tab_list:
                     new_email = ec2.text_input("Почта", value=email_v or "")
                     new_city = ec1.text_input("Город", value=city_v or "")
                     new_tkp = ec2.text_input("ТКП", value=tkp_v or "")
-                    new_cat = ec1.selectbox("Направление", CATEGORIES, index=CATEGORIES.index(r_cat) if r_cat in CATEGORIES else 0)
+                    new_cat = ec1.selectbox("Направление", CATEGORIES, index=CATEGORIES.index(r_cat))
                     new_st = ec2.selectbox("Цвет / Статус", list(STATUS_COLORS.keys()), index=list(STATUS_COLORS.keys()).index(r_st))
-                    new_need = st.text_area("Описание / ТЗ", value=need_v or "", height=75)
-                    new_notes = st.text_area("В разговоре", value=notes_v or "", height=75)
+
+                    has_d = bool(r_cdate)
+                    upd_use_date = ec1.checkbox("Назначить звонок", value=has_d, key=f"chk_d_{rec_id}")
+                    default_d = date.fromisoformat(r_cdate) if has_d else date.today()
+                    upd_date = ec2.date_input("Дата звонка", value=default_d, key=f"dt_{rec_id}")
+
+                    new_need = st.text_area("Описание / ТЗ", value=need_v or "", height=70)
+                    new_notes = st.text_area("В разговоре", value=notes_v or "", height=70)
 
                     b1, b2 = st.columns(2)
-                    if b1.form_submit_button("💾 Сохранить изменения"):
+                    if b1.form_submit_button("💾 Сохранить"):
+                        final_d = upd_date.isoformat() if upd_use_date else ""
                         conn = get_conn()
                         cur = conn.cursor()
                         cur.execute("""
-                            UPDATE contacts SET fio=%s, company=%s, phone=%s, email=%s, city=%s, tkp=%s, category=%s, status_color=%s, need=%s, notes=%s
+                            UPDATE contacts SET fio=%s, company=%s, phone=%s, email=%s, city=%s, tkp=%s, category=%s, status_color=%s, call_date=%s, need=%s, notes=%s
                             WHERE id=%s
-                        """, (new_fio, new_comp, new_phone, new_email, new_city, new_tkp, new_cat, new_st, new_need, new_notes, rec_id))
+                        """, (new_fio, new_comp, new_phone, new_email, new_city, new_tkp, new_cat, new_st, final_d, new_need, new_notes, rec_id))
                         conn.commit()
                         cur.close()
                         conn.close()
                         st.rerun()
 
-                    if b2.form_submit_button("🗑️ Удалить клиента"):
+                    if b2.form_submit_button("🗑️ Удалить"):
                         conn = get_conn()
                         cur = conn.cursor()
                         cur.execute("DELETE FROM contacts WHERE id=%s", (rec_id,))
@@ -295,25 +418,32 @@ with tab_list:
                     f"Подскажите, пожалуйста, какие у вас основные параметры (требуемая мощность охлаждения, температура воды или гликоля)?\n"
                     f"Можем обсудить детали по телефону 8-912-441-00-22, или отправьте запрос на почту holodmash-izh@yandex.ru."
                 )
-                st.text_area("Шаблон ответа (нажмите иконку копирования справа сверху):", value=reply_text, height=115, key=f"tpl_{rec_id}")
+                st.text_area("Шаблон ответа:", value=reply_text, height=110, key=f"tpl_{rec_id}")
 
                 if isinstance(img_v, str) and img_v.startswith("data:image"):
                     st.markdown("**📸 Скриншот переписки:**")
                     st.image(img_v, use_container_width=True)
 
 with tab_calc:
-    st.subheader("Модельный ряд серии ВХ (R507, вход +12°C / выход +7°C)")
+    st.subheader("Модельный ряд серии ВХ и генератор КП в Word (.docx)")
     df_vx = pd.DataFrame(CHILLERS_VX, columns=["Модель", "Холод (кВт)", "Потребл. (кВт)", "Расход (м³/ч)", "Габариты (мм)", "Вес (кг)", "Цена"])
     st.dataframe(df_vx, use_container_width=True, hide_index=True)
 
-    sel_model = st.selectbox("Выберите модель для формирования текста КП:", [m[0] for m in CHILLERS_VX])
+    st.markdown("### 📄 Сформировать КП для клиента")
+    kc1, kc2, kc3 = st.columns(3)
+    sel_model = kc1.selectbox("Модель чиллера:", [m[0] for m in CHILLERS_VX])
     m_data = next(m for m in CHILLERS_VX if m[0] == sel_model)
-    kp_msg = (
-        f"Предлагаем промышленный чиллер {m_data[0]} (производство НПО «ХолодМаш», г. Ижевск):\n"
-        f"• Холодопроизводительность: {m_data[1]} кВт (при +12/+7 °C)\n"
-        f"• Потребляемая мощность: {m_data[2]} кВт | Расход: {m_data[3]} м³/ч\n"
-        f"• Габариты: {m_data[4]} мм, вес {m_data[5]} кг\n"
-        f"• Базовая стоимость: {m_data[6]}\n"
-        f"Контакты: Рустам, 8-912-441-00-22, holodmash-izh@yandex.ru"
+    kp_client = kc2.text_input("ФИО клиента для КП:", placeholder="Иван Иванович")
+    kp_comp = kc3.text_input("Компания для КП:", placeholder="ООО Завод")
+
+    kc4, kc5 = st.columns(2)
+    kp_days = kc4.text_input("Срок изготовления (раб. дней):", value="15-20")
+    kp_price = kc5.text_input("Цена в КП (можно изменить):", value=m_data[6])
+
+    docx_bytes = build_word_kp(kp_client, kp_comp, m_data, kp_days, kp_price)
+    st.download_button(
+        label=f"📄 Скачать готовое КП на {m_data[0]} в Word (.docx)",
+        data=docx_bytes,
+        file_name=f"КП_ХолодМаш_{m_data[0]}.docx",
+        mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     )
-    st.text_area("Готовый текст для отправки клиенту (скопируйте):", value=kp_msg, height=150)
