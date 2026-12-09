@@ -335,6 +335,19 @@ with tab2:
 
                     with st.expander(header_str):
                         st.markdown(f"<span class='{m_cls}'></span>", unsafe_allow_html=True)
+
+                        # Быстрое переключение статуса клиента в 1 клик прямо наверху карточки
+                        st_cols = st.columns(len(status_keys))
+                        for s_idx, s_name in enumerate(status_keys):
+                            with st_cols[s_idx]:
+                                if s_idx == 0:
+                                    st.markdown("<span class='filter-row-marker'></span>", unsafe_allow_html=True)
+                                s_label = f"✓ {s_name}" if s_name == r_st else s_name
+                                if st.button(s_label, key=f"cbtn_{rec_id}_{s_idx}", use_container_width=True):
+                                    cursor.execute("UPDATE contacts SET status_color=? WHERE id=?", (s_name, rec_id))
+                                    conn.commit()
+                                    st.rerun()
+
                         with st.form(key=f"edit_{rec_id}"):
                             c_left, c_right = st.columns([1.15, 1])
                             with c_left:
@@ -345,8 +358,7 @@ with tab2:
                                 n_email = ec2.text_input("Email", value=email_v or "")
                                 n_city = ec1.text_input("Город", value=city_v or "")
                                 n_tkp = ec2.text_input("ТКП", value=tkp_v or "")
-                                n_cat = ec1.selectbox("Направление", CATEGORIES, index=CATEGORIES.index(cat))
-                                n_st = ec2.selectbox("Цвет карточки", status_keys, index=status_keys.index(r_st))
+                                n_cat = st.selectbox("Направление", CATEGORIES, index=CATEGORIES.index(cat))
 
                                 has_d = bool(r_cdate)
                                 u_chk = ec1.checkbox("Назначить звонок", value=has_d, key=f"chk_{rec_id}")
@@ -369,9 +381,9 @@ with tab2:
                             if save_clicked:
                                 fin_d = u_dt.isoformat() if u_chk else ""
                                 cursor.execute("""
-                                    UPDATE contacts SET fio=?, company=?, phone=?, email=?, city=?, tkp=?, category=?, status_color=?, call_date=?, need=?, notes=?
+                                    UPDATE contacts SET fio=?, company=?, phone=?, email=?, city=?, tkp=?, category=?, call_date=?, need=?, notes=?
                                     WHERE id=?
-                                """, (n_fio, n_comp, n_phone, n_email, n_city, n_tkp, n_cat, n_st, fin_d, n_need, n_notes, rec_id))
+                                """, (n_fio, n_comp, n_phone, n_email, n_city, n_tkp, n_cat, fin_d, n_need, n_notes, rec_id))
                                 conn.commit()
                                 st.rerun()
                             if del_clicked:
@@ -416,3 +428,4 @@ with tab4:
 
 conn.close()
 # ==================== КОНЕЦ ЧАСТИ 4 ИЗ 4 ====================
+
