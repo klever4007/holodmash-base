@@ -93,7 +93,7 @@ def export_to_excel_bytes(df):
     return output.getvalue()
 # ==================== КОНЕЦ ЧАСТИ 1 ИЗ 5 ====================
 
-# ==================== НАЧАЛО ЧАСТИ 2 ИЗ 5 ====================
+# ==================== НАЧАЛО ЧАСТИ 2 ИЗ 6 ====================
 st.set_page_config(page_title="ХОЛОДМАШ | База клиентов", page_icon="❄️", layout="wide")
 
 st.markdown("""
@@ -103,7 +103,6 @@ st.markdown("""
         box-sizing: border-box !important;
     }
 
-    /* Оптимальная ширина всей базы по центру экрана — не разъезжается на широких мониторах */
     .block-container {
         max-width: 1180px !important;
         margin: 0 auto !important;
@@ -113,7 +112,6 @@ st.markdown("""
         padding-right: 1.5rem !important;
     }
 
-    /* Аккуратные поля ввода без жестких черных рамок */
     div[data-baseweb="input"], div[data-baseweb="textarea"], div[data-baseweb="select"] > div {
         border-radius: 10px !important;
         border: 1.5px solid #94A3B8 !important;
@@ -131,7 +129,7 @@ st.markdown("""
         font-size: 14.5px !important;
     }
 
-    /* Основные кнопки */
+    /* Обычные кнопки (Сохранить, Удалить и др.) — строгий матовый синий */
     .stButton>button {
         background-color: #2B547E !important;
         color: #FFFFFF !important;
@@ -153,8 +151,8 @@ st.markdown("""
         display: none !important;
     }
 
-    /* 4 матовые кнопки фильтра/статуса в одну линию */
-    div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) button {
+    /* Красим ТОЛЬКО ту строку кнопок, в первой колонке которой лежит .filter-row-marker */
+    div[data-testid="stHorizontalBlock"]:has(> div:first-child .filter-row-marker) button {
         width: 100% !important;
         border-radius: 10px !important;
         padding: 0.55rem 0.5rem !important;
@@ -166,24 +164,24 @@ st.markdown("""
         white-space: normal !important;
         line-height: 1.25 !important;
     }
-    div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(1) button {
+    div[data-testid="stHorizontalBlock"]:has(> div:first-child .filter-row-marker) > div:nth-child(1) button {
         background-color: #E3EFE8 !important;
         border-color: #8EB69F !important;
     }
-    div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(2) button {
+    div[data-testid="stHorizontalBlock"]:has(> div:first-child .filter-row-marker) > div:nth-child(2) button {
         background-color: #F5EEDB !important;
         border-color: #D2C08E !important;
     }
-    div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(3) button {
+    div[data-testid="stHorizontalBlock"]:has(> div:first-child .filter-row-marker) > div:nth-child(3) button {
         background-color: #F4E3E3 !important;
         border-color: #CE9999 !important;
     }
-    div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(4) button {
+    div[data-testid="stHorizontalBlock"]:has(> div:first-child .filter-row-marker) > div:nth-child(4) button {
         background-color: #ECEFF3 !important;
         border-color: #B0BAC7 !important;
     }
 
-    /* Плашки клиентов в списке: мягкие рамки и легкая тень */
+    /* Плашки клиентов в списке */
     div[data-testid="stElementContainer"]:has(.row-marker) + div[data-testid="stElementContainer"] button {
         width: 100% !important;
         display: flex !important;
@@ -259,7 +257,6 @@ st.markdown("""
         margin: 0 !important;
     }
 
-    /* Карточка редактирования и добавления */
     .edit-panel-box {
         border: 1.5px solid #CBD5E1;
         border-radius: 12px;
@@ -280,12 +277,12 @@ st.markdown("""
         .stTextInput input, .stTextArea textarea, div[data-baseweb="select"] {
             font-size: 16px !important;
         }
-        div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) {
+        div[data-testid="stHorizontalBlock"]:has(> div:first-child .filter-row-marker) {
             display: grid !important;
             grid-template-columns: 1fr 1fr !important;
             gap: 6px !important;
         }
-        div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div {
+        div[data-testid="stHorizontalBlock"]:has(> div:first-child .filter-row-marker) > div {
             width: 100% !important;
             min-width: 0 !important;
         }
@@ -299,7 +296,8 @@ st.markdown("""
     }
     </style>
 """, unsafe_allow_html=True)
-# ==================== КОНЕЦ ЧАСТИ 2 ИЗ 5 ====================
+# ==================== КОНЕЦ ЧАСТИ 2 ИЗ 6 ====================
+
 
 
 
