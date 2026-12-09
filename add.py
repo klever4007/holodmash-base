@@ -103,37 +103,49 @@ st.markdown("""
         box-sizing: border-box !important;
     }
 
-    /* Оптимальные отступы основного контейнера на любых экранах */
+    /* Оптимальная ширина всей базы по центру экрана — не разъезжается на широких мониторах */
     .block-container {
+        max-width: 1180px !important;
+        margin: 0 auto !important;
         padding-top: 1.5rem !important;
-        padding-bottom: 2rem !important;
-        padding-left: 2rem !important;
-        padding-right: 2rem !important;
-        max-width: 100% !important;
+        padding-bottom: 2.5rem !important;
+        padding-left: 1.5rem !important;
+        padding-right: 1.5rem !important;
     }
 
+    /* Аккуратные поля ввода без жестких черных рамок */
     div[data-baseweb="input"], div[data-baseweb="textarea"], div[data-baseweb="select"] > div {
-        border-radius: 8px !important;
-        border: 2px solid #1E293B !important;
+        border-radius: 10px !important;
+        border: 1.5px solid #94A3B8 !important;
         background-color: #FFFFFF !important;
         box-shadow: none !important;
+    }
+    div[data-baseweb="input"]:focus-within, div[data-baseweb="textarea"]:focus-within {
+        border-color: #2B547E !important;
+        box-shadow: 0 0 0 2px rgba(43, 84, 126, 0.12) !important;
     }
     .stTextInput input, .stTextArea textarea {
         border: none !important;
         box-shadow: none !important;
         background: transparent !important;
-        font-size: 15px !important;
+        font-size: 14.5px !important;
     }
+
+    /* Основные кнопки */
     .stButton>button {
         background-color: #2B547E !important;
-        color: #F8FAFC !important;
-        border-radius: 8px !important;
-        border: 2px solid #1E293B !important;
+        color: #FFFFFF !important;
+        border-radius: 10px !important;
+        border: 1.5px solid #234567 !important;
         font-weight: 600 !important;
         padding: 0.5rem 1rem !important;
-        min-height: 42px !important;
+        min-height: 40px !important;
+        transition: all 0.15s ease !important;
     }
-    .stButton>button:hover { background-color: #1E3F66 !important; }
+    .stButton>button:hover {
+        background-color: #1E3F66 !important;
+        transform: translateY(-1px);
+    }
 
     div[data-testid="stElementContainer"]:has(.filter-row-marker),
     div[data-testid="stElementContainer"]:has(.row-marker),
@@ -141,32 +153,37 @@ st.markdown("""
         display: none !important;
     }
 
-    /* 4 матовые кнопки фильтра/статуса в одну линию на ПК */
+    /* 4 матовые кнопки фильтра/статуса в одну линию */
     div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) button {
         width: 100% !important;
-        border-radius: 8px !important;
-        padding: 0.6rem 0.5rem !important;
+        border-radius: 10px !important;
+        padding: 0.55rem 0.5rem !important;
         font-weight: 600 !important;
-        color: #111827 !important;
-        border: 2px solid #1E293B !important;
+        font-size: 13.5px !important;
+        color: #1E293B !important;
+        border: 1.5px solid #CBD5E1 !important;
         margin-top: 0 !important;
         white-space: normal !important;
         line-height: 1.25 !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(1) button {
         background-color: #E3EFE8 !important;
+        border-color: #8EB69F !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(2) button {
         background-color: #F5EEDB !important;
+        border-color: #D2C08E !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(3) button {
         background-color: #F4E3E3 !important;
+        border-color: #CE9999 !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(4) button {
         background-color: #ECEFF3 !important;
+        border-color: #B0BAC7 !important;
     }
 
-    /* Плашка клиента: текст строго от левого края с переносом строк */
+    /* Плашки клиентов в списке: мягкие рамки и легкая тень */
     div[data-testid="stElementContainer"]:has(.row-marker) + div[data-testid="stElementContainer"] button {
         width: 100% !important;
         display: flex !important;
@@ -174,17 +191,22 @@ st.markdown("""
         align-items: center !important;
         text-align: left !important;
         border-radius: 10px !important;
-        border: 2px solid #1E293B !important;
-        padding: 11px 16px !important;
-        color: #111827 !important;
+        border: 1.5px solid #CBD5E1 !important;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+        padding: 10px 16px !important;
+        color: #1E293B !important;
         font-weight: 500 !important;
-        font-size: 14.5px !important;
-        margin-bottom: 4px !important;
+        font-size: 14px !important;
+        margin-bottom: 3px !important;
         white-space: normal !important;
         word-break: break-word !important;
         height: auto !important;
-        min-height: 46px !important;
+        min-height: 44px !important;
         line-height: 1.4 !important;
+    }
+    div[data-testid="stElementContainer"]:has(.row-marker) + div[data-testid="stElementContainer"] button:hover {
+        border-color: #64748B !important;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08) !important;
     }
     div[data-testid="stElementContainer"]:has(.row-marker) + div[data-testid="stElementContainer"] button > div,
     div[data-testid="stElementContainer"]:has(.row-marker) + div[data-testid="stElementContainer"] button p {
@@ -195,26 +217,30 @@ st.markdown("""
     }
     div[data-testid="stElementContainer"]:has(.row-green) + div[data-testid="stElementContainer"] button {
         background-color: #E3EFE8 !important;
+        border-left: 5px solid #5C8A70 !important;
     }
     div[data-testid="stElementContainer"]:has(.row-yellow) + div[data-testid="stElementContainer"] button {
         background-color: #F5EEDB !important;
+        border-left: 5px solid #B59B5A !important;
     }
     div[data-testid="stElementContainer"]:has(.row-red) + div[data-testid="stElementContainer"] button {
         background-color: #F4E3E3 !important;
+        border-left: 5px solid #B06A6A !important;
     }
     div[data-testid="stElementContainer"]:has(.row-gray) + div[data-testid="stElementContainer"] button {
         background-color: #ECEFF3 !important;
+        border-left: 5px solid #7E8A9A !important;
     }
 
     /* Кнопки следующих звонков сверху справа */
     div[data-testid="stElementContainer"]:has(.call-btn-marker) + div[data-testid="stElementContainer"] button {
         width: 100% !important;
-        background-color: #F7F4EB !important;
+        background-color: #F8F5EC !important;
         color: #1E293B !important;
-        border: 2px solid #1E293B !important;
-        border-radius: 8px !important;
-        padding: 8px 12px !important;
-        font-size: 14px !important;
+        border: 1.5px solid #D2C08E !important;
+        border-radius: 9px !important;
+        padding: 7px 12px !important;
+        font-size: 13.5px !important;
         font-weight: 500 !important;
         justify-content: flex-end !important;
         text-align: right !important;
@@ -223,7 +249,8 @@ st.markdown("""
         height: auto !important;
     }
     div[data-testid="stElementContainer"]:has(.call-btn-marker) + div[data-testid="stElementContainer"] button:hover {
-        background-color: #EFE7D1 !important;
+        background-color: #EFE8D4 !important;
+        border-color: #B59B5A !important;
     }
     div[data-testid="stElementContainer"]:has(.call-btn-marker) + div[data-testid="stElementContainer"] button > div,
     div[data-testid="stElementContainer"]:has(.call-btn-marker) + div[data-testid="stElementContainer"] button p {
@@ -232,41 +259,27 @@ st.markdown("""
         margin: 0 !important;
     }
 
+    /* Карточка редактирования и добавления */
     .edit-panel-box {
-        border: 2.5px solid #2B547E;
-        border-radius: 10px;
-        padding: 16px;
-        background-color: #FFFFFF;
-        margin-bottom: 14px;
+        border: 1.5px solid #CBD5E1;
+        border-radius: 12px;
+        padding: 18px 20px;
+        background-color: #F8FAFC;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+        margin-top: 4px;
+        margin-bottom: 16px;
     }
 
-    /* ========== АДАПТАЦИЯ ПОД ПЛАНШЕТЫ И НОУТБУКИ (до 1150px) ========== */
-    @media (max-width: 1150px) {
-        .block-container {
-            padding-left: 1rem !important;
-            padding-right: 1rem !important;
-        }
-        h1 {
-            font-size: 1.65rem !important;
-        }
-    }
-
-    /* ========== АДАПТАЦИЯ ПОД ТЕЛЕФОНЫ (до 768px) ========== */
     @media (max-width: 768px) {
         .block-container {
             padding-top: 1rem !important;
             padding-left: 0.65rem !important;
             padding-right: 0.65rem !important;
         }
-        h1 {
-            font-size: 1.35rem !important;
-            line-height: 1.25 !important;
-        }
-        /* На телефоне 16px предотвращает авто-приближение экрана при вводе текста */
+        h1 { font-size: 1.35rem !important; }
         .stTextInput input, .stTextArea textarea, div[data-baseweb="select"] {
             font-size: 16px !important;
         }
-        /* Перестраиваем 4 цветные кнопки в удобную сетку 2x2 на телефоне */
         div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) {
             display: grid !important;
             grid-template-columns: 1fr 1fr !important;
@@ -276,22 +289,13 @@ st.markdown("""
             width: 100% !important;
             min-width: 0 !important;
         }
-        /* Верхние звонки на телефоне выравниваем по левому краю */
         div[data-testid="stElementContainer"]:has(.call-btn-marker) + div[data-testid="stElementContainer"] button,
         div[data-testid="stElementContainer"]:has(.call-btn-marker) + div[data-testid="stElementContainer"] button > div,
         div[data-testid="stElementContainer"]:has(.call-btn-marker) + div[data-testid="stElementContainer"] button p {
             text-align: left !important;
             justify-content: flex-start !important;
-            font-size: 13.5px !important;
         }
-        /* Компактные отступы внутри карточки на телефоне */
-        .edit-panel-box {
-            padding: 10px !important;
-        }
-        div[data-testid="stElementContainer"]:has(.row-marker) + div[data-testid="stElementContainer"] button {
-            padding: 10px 12px !important;
-            font-size: 13.5px !important;
-        }
+        .edit-panel-box { padding: 12px !important; }
     }
     </style>
 """, unsafe_allow_html=True)
@@ -452,7 +456,9 @@ with tab2:
         st.success(st.session_state.saved_notice)
         st.session_state.saved_notice = ""
 
-    search = st.text_input("🔎 Быстрый поиск (ФИО, тел +7/8/-, Город, Компания, кВт)")
+    s_col, _ = st.columns([2, 1])
+    with s_col:
+        search = st.text_input("🔎 Поиск по базе (ФИО, телефон, город, компания, кВт)", placeholder="Введите имя, номер или город...")
 
     status_keys = list(STATUS_COLORS.keys())
     btn_cols = st.columns(len(status_keys))
@@ -469,7 +475,7 @@ with tab2:
     if st.session_state.scroll_to_edit and st.session_state.editing_id:
         st.session_state.scroll_to_edit = False
 
-    sub_tabs = st.tabs([f"📦 {cat}" for cat in CATEGORIES])
+    sub_tabs = st.tabs([f"{cat}" for cat in CATEGORIES])
 
     q_lower = search.lower().strip()
     q_phone = normalize_phone(search)
@@ -496,30 +502,47 @@ with tab2:
                 records.append((r, r_st, r_cdate))
 
             if records:
+                info_l, info_r = st.columns([2, 1])
+                info_l.caption(f"Найдено клиентов: {len(records)}")
                 exp_rows = [[r[2], r[3], r[4], r[5], r[8], cat, r[6], r[7], r[9], r_st, r_cdate] for r, r_st, r_cdate in records]
                 df_excel = pd.DataFrame(exp_rows, columns=["ФИО", "Компания", "Телефон", "Почта", "Описание", "Деятельность", "Город", "ТКП", "В разговоре", "Статус", "Дата звонка"])
-                st.download_button(
-                    label=f"📥 Скачать список '{cat}' в Excel (.xlsx) ({len(records)})",
-                    data=export_to_excel_bytes(df_excel),
-                    file_name=f"baza_{cat}.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    key=f"dl_{i}"
-                )
+                with info_r:
+                    st.download_button(
+                        label=f"📥 Скачать Excel ({len(records)})",
+                        data=export_to_excel_bytes(df_excel),
+                        file_name=f"baza_{cat}.xlsx",
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        key=f"dl_{i}",
+                        use_container_width=True
+                    )
 
                 for rec, r_st, r_cdate in records:
                     rec_id, created_at, fio_v, comp_v, phone_v, email_v, city_v, tkp_v, need_v, notes_v, _, _, _, img_v, lock_by, lock_at = rec
                     r_cls = ROW_MARKER_CLASS[r_st]
                     d_parsed = parse_call_date(r_cdate)
-                    call_tag = f" | 📅 {d_parsed.strftime('%d.%m.%Y')}" if d_parsed else ""
+
+                    # Чистая, спокойная строка без лишних прочерков и нагромождения иконок
+                    parts = [fio_v or "Без имени"]
+                    if comp_v and comp_v != "-":
+                        parts.append(comp_v)
+                    if phone_v and phone_v != "-":
+                        parts.append(phone_v)
+                    if city_v and city_v != "-":
+                        parts.append(city_v)
+                    if tkp_v and tkp_v != "-":
+                        parts.append(f"ТКП {tkp_v}")
+                    if d_parsed:
+                        parts.append(f"📅 {d_parsed.strftime('%d.%m.%Y')}")
+
                     raw_desc = (need_v or notes_v or "").replace("\n", " ").strip()
-                    short_desc = (raw_desc[:95] + "...") if len(raw_desc) > 95 else raw_desc
-                    desc_tag = f"  —  🎯 {short_desc}" if short_desc else ""
+                    short_desc = (raw_desc[:85] + "...") if len(raw_desc) > 85 else raw_desc
+                    desc_tag = f"  —  {short_desc}" if short_desc else ""
 
                     is_locked_by_other = bool(lock_by and lock_by != my_token and lock_at and (now_ts - float(lock_at) < LOCK_TIMEOUT))
                     is_open = (st.session_state.editing_id == rec_id)
-                    prefix_icon = "🔒 [Занято другим] " if is_locked_by_other else ("📂 " if is_open else "📋 ")
+                    prefix_icon = "🔒 [Занято] " if is_locked_by_other else ("▼ " if is_open else "")
 
-                    row_label = f"{prefix_icon}{fio_v or 'Без имени'} | {comp_v or '-'} | 📞 {phone_v or '-'} ({city_v or '-'}) | ТКП: {tkp_v or '-'}{call_tag}{desc_tag}"
+                    row_label = f"{prefix_icon}{'  •  '.join(parts)}{desc_tag}"
 
                     st.markdown(f"<span class='row-marker {r_cls}'></span>", unsafe_allow_html=True)
                     row_clicked = st.button(row_label, key=f"row_btn_{rec_id}", disabled=is_locked_by_other, use_container_width=True)
@@ -535,8 +558,7 @@ with tab2:
                             st.rerun()
 # ==================== КОНЕЦ ЧАСТИ 4 ИЗ 5 ====================
 
-
-# ==================== НАЧАЛО ЧАСТИ 5 ИЗ 5 ====================
+# ==================== НАЧАЛО ЧАСТИ 5 ИЗ 6 ====================
                     if st.session_state.editing_id == rec_id and not is_locked_by_other:
                         cursor.execute("UPDATE contacts SET locked_at=? WHERE id=? AND locked_by=?", (now_ts, rec_id, my_token))
                         conn.commit()
@@ -583,10 +605,10 @@ with tab2:
                             del_clicked = b2.button("🗑️ Удалить", key=f"dl_rec_{rec_id}", use_container_width=True)
 
                         with c_right:
-                            n_need = st.text_area("🎯 Потребность (ТЗ)", value=need_v or "", height=calc_textarea_height(need_v), key=f"nd_{rec_id}")
-                            n_notes = st.text_area("📝 Рабочие заметки / Описание", value=notes_v or "", height=calc_textarea_height(notes_v), key=f"nt_{rec_id}")
+                            n_need = st.text_area("Потребность (ТЗ)", value=need_v or "", height=calc_textarea_height(need_v), key=f"nd_{rec_id}")
+                            n_notes = st.text_area("Рабочие заметки / Описание", value=notes_v or "", height=calc_textarea_height(notes_v), key=f"nt_{rec_id}")
                             if isinstance(img_v, str) and img_v.startswith("data:image"):
-                                st.markdown("**📸 Скриншот переписки:**")
+                                st.markdown("**Скриншот переписки:**")
                                 st.image(img_v, use_container_width=True)
 
                         fin_d = u_dt.isoformat() if u_chk else ""
@@ -604,7 +626,8 @@ with tab2:
                             n_need != (need_v or "") or
                             n_notes != (notes_v or "")
                         )
-
+# ==================== КОНЕЦ ЧАСТИ 5 ИЗ 6 ====================
+# ==================== НАЧАЛО ЧАСТИ 6 ИЗ 6 ====================
                         if close_pressed or (row_clicked and is_open):
                             if has_changes:
                                 st.session_state.confirm_exit_id = rec_id
@@ -659,37 +682,42 @@ with tab2:
                 st.info(f"В направлении '{cat}' пока нет записей по выбранным фильтрам.")
 
 with tab4:
-    st.subheader("📥 Загрузить старую таблицу База.xlsx в программу")
-    xlsx_up = st.file_uploader("Выберите файл Excel (.xlsx)", type=["xlsx"])
-    if xlsx_up is not None:
-        df_in = pd.read_excel(xlsx_up).fillna("")
-        st.write(f"Найдено строк в файле: **{len(df_in)}**")
-        st.dataframe(df_in.head(5), use_container_width=True)
-        if st.button("🚀 Перенести всех клиентов из Excel в базу"):
-            existing_phones = {normalize_phone(r[4]) for r in ALL_ROWS if normalize_phone(r[4])}
-            added = 0
-            now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
-            for _, row in df_in.iterrows():
-                vals = [str(x).strip() for x in row.tolist()]
-                vals += [""] * (10 - len(vals))
-                fio_i, comp_i, ph_i, em_i, need_i, cat_i, city_i, tkp_i, notes_i, st_i = vals[:10]
-                if not fio_i and not ph_i:
-                    continue
-                norm_p = normalize_phone(ph_i)
-                if norm_p and norm_p in existing_phones:
-                    continue
-                final_st = st_i if st_i in STATUS_COLORS else detect_status(notes_i, need_i, tkp_i)
-                final_cat = cat_i if cat_i in CATEGORIES else "Чиллеры"
-                cursor.execute("""
-                    INSERT INTO contacts (fio, company, phone, email, need, category, city, tkp, notes, status_color, call_date, image_url, created_at, locked_by, locked_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (fio_i, comp_i, ph_i, em_i, need_i, final_cat, city_i, tkp_i, notes_i, final_st, "", "-", now_str, "", 0.0))
-                if norm_p:
-                    existing_phones.add(norm_p)
-                added += 1
-            conn.commit()
-            st.success(f"Готово! Добавлено клиентов из Excel: {added}")
-            st.rerun()
+    _, imp_center, _ = st.columns([0.5, 2, 0.5])
+    with imp_center:
+        st.markdown("<div class='edit-panel-box'>", unsafe_allow_html=True)
+        st.markdown("### 📥 Импорт клиентов из Excel")
+        st.caption("Загрузите файл База.xlsx — новые клиенты автоматически распределятся по цветам и направлениям.")
+        xlsx_up = st.file_uploader("Выберите файл Excel (.xlsx)", type=["xlsx"])
+        if xlsx_up is not None:
+            df_in = pd.read_excel(xlsx_up).fillna("")
+            st.write(f"Найдено строк в файле: **{len(df_in)}**")
+            st.dataframe(df_in.head(5), use_container_width=True)
+            if st.button("🚀 Перенести клиентов в базу", use_container_width=True):
+                existing_phones = {normalize_phone(r[4]) for r in ALL_ROWS if normalize_phone(r[4])}
+                added = 0
+                now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+                for _, row in df_in.iterrows():
+                    vals = [str(x).strip() for x in row.tolist()]
+                    vals += [""] * (10 - len(vals))
+                    fio_i, comp_i, ph_i, em_i, need_i, cat_i, city_i, tkp_i, notes_i, st_i = vals[:10]
+                    if not fio_i and not ph_i:
+                        continue
+                    norm_p = normalize_phone(ph_i)
+                    if norm_p and norm_p in existing_phones:
+                        continue
+                    final_st = st_i if st_i in STATUS_COLORS else detect_status(notes_i, need_i, tkp_i)
+                    final_cat = cat_i if cat_i in CATEGORIES else "Чиллеры"
+                    cursor.execute("""
+                        INSERT INTO contacts (fio, company, phone, email, need, category, city, tkp, notes, status_color, call_date, image_url, created_at, locked_by, locked_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, (fio_i, comp_i, ph_i, em_i, need_i, final_cat, city_i, tkp_i, notes_i, final_st, "", "-", now_str, "", 0.0))
+                    if norm_p:
+                        existing_phones.add(norm_p)
+                    added += 1
+                conn.commit()
+                st.success(f"Готово! Добавлено клиентов из Excel: {added}")
+                st.rerun()
+        st.markdown("</div>", unsafe_allow_html=True)
 
 conn.close()
-# ==================== КОНЕЦ ЧАСТИ 5 ИЗ 5 ====================
+# ==================== КОНЕЦ ЧАСТИ 6 ИЗ 6 ====================
