@@ -93,7 +93,7 @@ def export_to_excel_bytes(df):
     return output.getvalue()
 # ==================== КОНЕЦ ЧАСТИ 1 ИЗ 5 ====================
 
-# ==================== НАЧАЛО ЧАСТИ 2 из 7 ====================
+# ==================== НАЧАЛО ЧАСТИ 2 ИЗ 7 ====================
 st.set_page_config(page_title="ХОЛОДМАШ | База клиентов", page_icon="❄️", layout="wide")
 
 st.markdown("""
@@ -103,7 +103,6 @@ st.markdown("""
         box-sizing: border-box !important;
     }
 
-    /* Делаем верхнюю полосу Streamlit прозрачной и даем нормальный отступ сверху, чтобы шапка не резалась */
     header[data-testid="stHeader"] {
         background: transparent !important;
     }
@@ -133,7 +132,30 @@ st.markdown("""
         font-size: 14.5px !important;
     }
 
-    /* Обычные кнопки — строгий матовый синий */
+    /* Окрашиваем выпадающий список статусов в те же матовые цвета */
+    div[data-baseweb="popover"] ul[role="listbox"] li[role="option"] {
+        margin: 4px 6px !important;
+        border-radius: 8px !important;
+        font-weight: 500 !important;
+        color: #1E293B !important;
+    }
+    div[data-baseweb="popover"] ul[role="listbox"]:has(li:nth-child(4)) li[role="option"]:nth-child(1) {
+        background-color: #E3EFE8 !important;
+        border-left: 4px solid #5C8A70 !important;
+    }
+    div[data-baseweb="popover"] ul[role="listbox"]:has(li:nth-child(4)) li[role="option"]:nth-child(2) {
+        background-color: #F5EEDB !important;
+        border-left: 4px solid #B59B5A !important;
+    }
+    div[data-baseweb="popover"] ul[role="listbox"]:has(li:nth-child(4)) li[role="option"]:nth-child(3) {
+        background-color: #F4E3E3 !important;
+        border-left: 4px solid #B06A6A !important;
+    }
+    div[data-baseweb="popover"] ul[role="listbox"]:has(li:nth-child(4)) li[role="option"]:nth-child(4) {
+        background-color: #ECEFF3 !important;
+        border-left: 4px solid #7E8A9A !important;
+    }
+
     .stButton>button {
         background-color: #2B547E !important;
         color: #FFFFFF !important;
@@ -155,7 +177,6 @@ st.markdown("""
         display: none !important;
     }
 
-    /* 4 матовые кнопки фильтра/статуса */
     div[data-testid="stHorizontalBlock"]:has(> div:first-child .filter-row-marker) button {
         width: 100% !important;
         border-radius: 10px !important;
@@ -185,7 +206,6 @@ st.markdown("""
         border-color: #B0BAC7 !important;
     }
 
-    /* Плашки клиентов в списке */
     div[data-testid="stElementContainer"]:has(.row-marker) + div[data-testid="stElementContainer"] button {
         width: 100% !important;
         display: flex !important;
@@ -234,7 +254,6 @@ st.markdown("""
         border-left: 5px solid #7E8A9A !important;
     }
 
-    /* Кнопки следующих звонков сверху справа */
     div[data-testid="stElementContainer"]:has(.call-btn-marker) + div[data-testid="stElementContainer"] button {
         width: 100% !important;
         background-color: #F8F5EC !important;
@@ -298,13 +317,6 @@ ROW_MARKER_CLASS = {
     "Надо позвонить": "row-yellow",
     "Плохой / Отказ": "row-red",
     "Непонятно / Новый": "row-gray",
-}
-
-STATUS_BADGES = {
-    "Хороший / В работе": "🟢 Хороший / В работе",
-    "Надо позвонить": "🟡 Надо позвонить",
-    "Плохой / Отказ": "🔴 Плохой / Отказ",
-    "Непонятно / Новый": "⚪ Непонятно / Новый",
 }
 
 def calc_textarea_height(text, min_h=110):
@@ -427,12 +439,7 @@ with tab1:
 
                 r4c1, r4c2 = st.columns(2)
                 category = r4c1.selectbox("⚙️ Направление", options=CATEGORIES, index=0)
-                status_color = r4c2.selectbox(
-                    "🎨 Цвет карточки",
-                    options=list(STATUS_COLORS.keys()),
-                    index=3,
-                    format_func=lambda x: STATUS_BADGES.get(x, x)
-                )
+                status_color = r4c2.selectbox("🎨 Цвет карточки", options=list(STATUS_COLORS.keys()), index=3)
 
                 r5c1, r5c2 = st.columns(2)
                 use_call_date = r5c1.checkbox("📅 Назначить звонок")
@@ -462,6 +469,7 @@ with tab1:
                     st.session_state.saved_notice = f"✔️ Клиент «{fio or phone}» добавлен в раздел «{category}»!"
                     st.rerun()
 # ==================== КОНЕЦ ЧАСТИ 3 ИЗ 7 ====================
+
 
 
 
