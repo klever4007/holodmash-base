@@ -99,7 +99,18 @@ st.markdown("""
     <style>
     html, body, [class*="css"], .stMarkdown, button, input, textarea {
         font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif !important;
+        box-sizing: border-box !important;
     }
+
+    /* Оптимальные отступы основного контейнера на любых экранах */
+    .block-container {
+        padding-top: 1.5rem !important;
+        padding-bottom: 2rem !important;
+        padding-left: 2rem !important;
+        padding-right: 2rem !important;
+        max-width: 100% !important;
+    }
+
     div[data-baseweb="input"], div[data-baseweb="textarea"], div[data-baseweb="select"] > div {
         border-radius: 8px !important;
         border: 2px solid #1E293B !important;
@@ -110,7 +121,7 @@ st.markdown("""
         border: none !important;
         box-shadow: none !important;
         background: transparent !important;
-        font-size: 14.5px !important;
+        font-size: 15px !important;
     }
     .stButton>button {
         background-color: #2B547E !important;
@@ -119,6 +130,7 @@ st.markdown("""
         border: 2px solid #1E293B !important;
         font-weight: 600 !important;
         padding: 0.5rem 1rem !important;
+        min-height: 42px !important;
     }
     .stButton>button:hover { background-color: #1E3F66 !important; }
 
@@ -128,6 +140,7 @@ st.markdown("""
         display: none !important;
     }
 
+    /* 4 матовые кнопки фильтра/статуса в одну линию на ПК */
     div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) button {
         width: 100% !important;
         border-radius: 8px !important;
@@ -136,6 +149,8 @@ st.markdown("""
         color: #111827 !important;
         border: 2px solid #1E293B !important;
         margin-top: 0 !important;
+        white-space: normal !important;
+        line-height: 1.25 !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(1) button {
         background-color: #E3EFE8 !important;
@@ -165,8 +180,10 @@ st.markdown("""
         font-size: 14.5px !important;
         margin-bottom: 4px !important;
         white-space: normal !important;
+        word-break: break-word !important;
         height: auto !important;
         min-height: 46px !important;
+        line-height: 1.4 !important;
     }
     div[data-testid="stElementContainer"]:has(.row-marker) + div[data-testid="stElementContainer"] button > div,
     div[data-testid="stElementContainer"]:has(.row-marker) + div[data-testid="stElementContainer"] button p {
@@ -188,18 +205,21 @@ st.markdown("""
         background-color: #ECEFF3 !important;
     }
 
+    /* Кнопки следующих звонков сверху справа */
     div[data-testid="stElementContainer"]:has(.call-btn-marker) + div[data-testid="stElementContainer"] button {
         width: 100% !important;
         background-color: #F7F4EB !important;
         color: #1E293B !important;
         border: 2px solid #1E293B !important;
         border-radius: 8px !important;
-        padding: 7px 12px !important;
+        padding: 8px 12px !important;
         font-size: 14px !important;
         font-weight: 500 !important;
         justify-content: flex-end !important;
         text-align: right !important;
         margin-bottom: 4px !important;
+        white-space: normal !important;
+        height: auto !important;
     }
     div[data-testid="stElementContainer"]:has(.call-btn-marker) + div[data-testid="stElementContainer"] button:hover {
         background-color: #EFE7D1 !important;
@@ -208,6 +228,7 @@ st.markdown("""
     div[data-testid="stElementContainer"]:has(.call-btn-marker) + div[data-testid="stElementContainer"] button p {
         text-align: right !important;
         width: 100% !important;
+        margin: 0 !important;
     }
 
     .edit-panel-box {
@@ -217,9 +238,64 @@ st.markdown("""
         background-color: #FFFFFF;
         margin-bottom: 14px;
     }
+
+    /* ========== АДАПТАЦИЯ ПОД ПЛАНШЕТЫ И НОУТБУКИ (до 1150px) ========== */
+    @media (max-width: 1150px) {
+        .block-container {
+            padding-left: 1rem !important;
+            padding-right: 1rem !important;
+        }
+        h1 {
+            font-size: 1.65rem !important;
+        }
+    }
+
+    /* ========== АДАПТАЦИЯ ПОД ТЕЛЕФОНЫ (до 768px) ========== */
+    @media (max-width: 768px) {
+        .block-container {
+            padding-top: 1rem !important;
+            padding-left: 0.65rem !important;
+            padding-right: 0.65rem !important;
+        }
+        h1 {
+            font-size: 1.35rem !important;
+            line-height: 1.25 !important;
+        }
+        /* На телефоне 16px предотвращает авто-приближение экрана при вводе текста */
+        .stTextInput input, .stTextArea textarea, div[data-baseweb="select"] {
+            font-size: 16px !important;
+        }
+        /* Перестраиваем 4 цветные кнопки в удобную сетку 2x2 на телефоне */
+        div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) {
+            display: grid !important;
+            grid-template-columns: 1fr 1fr !important;
+            gap: 6px !important;
+        }
+        div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div {
+            width: 100% !important;
+            min-width: 0 !important;
+        }
+        /* Верхние звонки на телефоне выравниваем по левому краю */
+        div[data-testid="stElementContainer"]:has(.call-btn-marker) + div[data-testid="stElementContainer"] button,
+        div[data-testid="stElementContainer"]:has(.call-btn-marker) + div[data-testid="stElementContainer"] button > div,
+        div[data-testid="stElementContainer"]:has(.call-btn-marker) + div[data-testid="stElementContainer"] button p {
+            text-align: left !important;
+            justify-content: flex-start !important;
+            font-size: 13.5px !important;
+        }
+        /* Компактные отступы внутри карточки на телефоне */
+        .edit-panel-box {
+            padding: 10px !important;
+        }
+        div[data-testid="stElementContainer"]:has(.row-marker) + div[data-testid="stElementContainer"] button {
+            padding: 10px 12px !important;
+            font-size: 13.5px !important;
+        }
+    }
     </style>
 """, unsafe_allow_html=True)
 # ==================== КОНЕЦ ЧАСТИ 2 ИЗ 5 ====================
+
 
 
 # ==================== НАЧАЛО ЧАСТИ 3 ИЗ 5 ====================
