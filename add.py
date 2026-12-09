@@ -684,65 +684,70 @@ with tab2:
                 st.info(f"В направлении '{cat}' пока нет записей по выбранным фильтрам.")
 
 with tab4:
-    _, imp_center, _ = st.columns([0.5, 2, 0.5])
+    _, imp_center, _ = st.columns([0.2, 2.6, 0.2])
     with imp_center:
-        with st.container(border=True):
-            st.markdown("### 📥 Скачать базу")
-            st.caption("Выгрузить всех клиентов по всем направлениям одним файлом Excel с цветовой разметкой.")
-            if ALL_ROWS:
-                all_exp_rows = [
-                    [r[2], r[3], r[4], r[5], r[8], r[11] or "Чиллеры", r[6], r[7], r[9], r[10] or "Непонятно / Новый", r[12] or ""]
-                    for r in ALL_ROWS
-                ]
-                df_all_exp = pd.DataFrame(
-                    all_exp_rows,
-                    columns=["ФИО", "Компания", "Телефон", "Почта", "Описание", "Деятельность", "Город", "ТКП", "В разговоре", "Статус", "Дата звонка"]
-                )
-                st.download_button(
-                    label=f"📥 Скачать базу ({len(ALL_ROWS)} клиентов)",
-                    data=export_to_excel_bytes(df_all_exp),
-                    file_name=f"База_ХолодМаш_{date.today().strftime('%d_%m_%Y')}.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    use_container_width=True
-                )
-            else:
-                st.info("В базе пока нет записей для скачивания.")
+        col_dl, col_ul = st.columns(2)
 
-        with st.container(border=True):
-            st.markdown("### 📤 Загрузить на сервер новую базу")
-            st.caption("Выберите файл Excel (.xlsx) — новые клиенты добавятся на сервер и распределятся по разделам.")
-            xlsx_up = st.file_uploader("Выберите файл Excel (.xlsx)", type=["xlsx"])
-            if xlsx_up is not None:
-                df_in = pd.read_excel(xlsx_up).fillna("")
-                st.write(f"Найдено строк в файле: **{len(df_in)}**")
-                st.dataframe(df_in.head(5), use_container_width=True)
-                if st.button("🚀 Загрузить на сервер новую базу", use_container_width=True):
-                    existing_phones = {normalize_phone(r[4]) for r in ALL_ROWS if normalize_phone(r[4])}
-                    added = 0
-                    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
-                    for _, row in df_in.iterrows():
-                        vals = [str(x).strip() for x in row.tolist()]
-                        vals += [""] * (10 - len(vals))
-                        fio_i, comp_i, ph_i, em_i, need_i, cat_i, city_i, tkp_i, notes_i, st_i = vals[:10]
-                        if not fio_i and not ph_i:
-                            continue
-                        norm_p = normalize_phone(ph_i)
-                        if norm_p and norm_p in existing_phones:
-                            continue
-                        final_st = st_i if st_i in STATUS_COLORS else detect_status(notes_i, need_i, tkp_i)
-                        final_cat = cat_i if cat_i in CATEGORIES else "Чиллеры"
-                        cursor.execute("""
-                            INSERT INTO contacts (fio, company, phone, email, need, category, city, tkp, notes, status_color, call_date, image_url, created_at, locked_by, locked_at)
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        """, (fio_i, comp_i, ph_i, em_i, need_i, final_cat, city_i, tkp_i, notes_i, final_st, "", "-", now_str, "", 0.0))
-                        if norm_p:
-                            existing_phones.add(norm_p)
-                        added += 1
-                    conn.commit()
-                    st.success(f"Готово! Добавлено клиентов на сервер: {added}")
-                    st.rerun()
+        with col_dl:
+            with st.container(border=True):
+                st.markdown("#### 📥 Скачать базу")
+                st.caption("Выгрузить всех клиентов по всем направлениям одним файлом Excel с цветовой разметкой.")
+                if ALL_ROWS:
+                    all_exp_rows = [
+                        [r[2], r[3], r[4], r[5], r[8], r[11] or "Чиллеры", r[6], r[7], r[9], r[10] or "Непонятно / Новый", r[12] or ""]
+                        for r in ALL_ROWS
+                    ]
+                    df_all_exp = pd.DataFrame(
+                        all_exp_rows,
+                        columns=["ФИО", "Компания", "Телефон", "Почта", "Описание", "Деятельность", "Город", "ТКП", "В разговоре", "Статус", "Дата звонка"]
+                    )
+                    st.download_button(
+                        label=f"📥 Скачать базу ({len(ALL_ROWS)} клиентов)",
+                        data=export_to_excel_bytes(df_all_exp),
+                        file_name=f"База_ХолодМаш_{date.today().strftime('%d_%m_%Y')}.xlsx",
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        use_container_width=True
+                    )
+                else:
+                    st.info("В базе пока нет записей для скачивания.")
+
+        with col_ul:
+            with st.container(border=True):
+                st.markdown("#### 📤 Загрузить на сервер новую базу")
+                st.info("⚠️ **ПРИ ЗАГРУЗКЕ ФАЙЛА НОВЫЕ КЛИЕНТЫ СОЕДИНЯТСЯ С ИМЕЮЩЕЙСЯ БАЗОЙ (ДУБЛИКАТЫ ПО НОМЕРУ ТЕЛЕФОНА БУДУТ ПРОПУЩЕНЫ, СТАРЫЕ ЗАПИСИ НЕ УДАЛЯТСЯ).**")
+                xlsx_up = st.file_uploader("Выберите файл Excel (.xlsx)", type=["xlsx"])
+                if xlsx_up is not None:
+                    df_in = pd.read_excel(xlsx_up).fillna("")
+                    st.write(f"Найдено строк в файле: **{len(df_in)}**")
+                    st.dataframe(df_in.head(5), use_container_width=True)
+                    if st.button("🚀 Загрузить на сервер новую базу", use_container_width=True):
+                        existing_phones = {normalize_phone(r[4]) for r in ALL_ROWS if normalize_phone(r[4])}
+                        added = 0
+                        now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+                        for _, row in df_in.iterrows():
+                            vals = [str(x).strip() for x in row.tolist()]
+                            vals += [""] * (10 - len(vals))
+                            fio_i, comp_i, ph_i, em_i, need_i, cat_i, city_i, tkp_i, notes_i, st_i = vals[:10]
+                            if not fio_i and not ph_i:
+                                continue
+                            norm_p = normalize_phone(ph_i)
+                            if norm_p and norm_p in existing_phones:
+                                continue
+                            final_st = st_i if st_i in STATUS_COLORS else detect_status(notes_i, need_i, tkp_i)
+                            final_cat = cat_i if cat_i in CATEGORIES else "Чиллеры"
+                            cursor.execute("""
+                                INSERT INTO contacts (fio, company, phone, email, need, category, city, tkp, notes, status_color, call_date, image_url, created_at, locked_by, locked_at)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            """, (fio_i, comp_i, ph_i, em_i, need_i, final_cat, city_i, tkp_i, notes_i, final_st, "", "-", now_str, "", 0.0))
+                            if norm_p:
+                                existing_phones.add(norm_p)
+                            added += 1
+                        conn.commit()
+                        st.success(f"Готово! Добавлено клиентов на сервер: {added}")
+                        st.rerun()
 
 conn.close()
 # ==================== КОНЕЦ ЧАСТИ 6 ИЗ 6 ====================
+
 
 
