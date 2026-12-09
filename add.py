@@ -23,7 +23,7 @@ STATUS_COLORS = {
 CATEGORIES = ["Чиллеры", "Спиральное оборудование", "Транспортеры", "Другое"]
 
 def init_db():
-    conn = sqlite3.connect(DB_FILE, check_same_thread=False)
+    conn = sqlite3.connect(DB_FILE, check_same_thread=False, timeout=15)
     cursor = conn.cursor()
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS contacts (
@@ -92,6 +92,7 @@ def export_to_excel_bytes(df):
                 c.alignment = Alignment(wrap_text=True, vertical="top")
     return output.getvalue()
 # ==================== КОНЕЦ ЧАСТИ 1 ИЗ 5 ====================
+
 # ==================== НАЧАЛО ЧАСТИ 2 ИЗ 5 ====================
 st.set_page_config(page_title="ХОЛОДМАШ | База клиентов", page_icon="❄️", layout="wide")
 
@@ -325,12 +326,16 @@ if "saved_notice" not in st.session_state:
 if "scroll_to_edit" not in st.session_state:
     st.session_state.scroll_to_edit = False
 
-conn, cursor = init_db()
-cursor.execute("""
-    SELECT id, created_at, fio, company, phone, email, city, tkp, need, notes, status_color, category, call_date, image_url, locked_by, locked_at
-    FROM contacts ORDER BY id DESC
-""")
-ALL_ROWS = cursor.fetchall()
+try:
+    conn, cursor = init_db()
+    cursor.execute("""
+        SELECT id, created_at, fio, company, phone, email, city, tkp, need, notes, status_color, category, call_date, image_url, locked_by, locked_at
+        FROM contacts ORDER BY id DESC
+    """)
+    ALL_ROWS = cursor.fetchall()
+except Exception as db_err:
+    st.error(f"❌ Не удалось загрузить базу данных! Реальная причина: {db_err}")
+    st.stop()
 
 today_dt = date.today()
 tomorrow_dt = today_dt + timedelta(days=1)
@@ -379,7 +384,6 @@ with top_r:
     else:
         st.markdown("<div style='text-align:right; color:#64748B; font-size:14px;'>Запланированных звонков пока нет</div>", unsafe_allow_html=True)
 
-# Порядок вкладок зафиксирован навсегда и никогда не меняется местами
 tab2, tab1, tab4 = st.tabs([
     f"🔍 Поиск по направлениям ({len(ALL_ROWS)})",
     "➕ Внести нового клиента",
