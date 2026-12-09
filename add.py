@@ -12,7 +12,6 @@ DB_FILE = "storage.db"
 
 STATUS_COLORS = {
     "Хороший / В работе": ("#E3EFE8", "E3EFE8"),
-    "Нормальный": ("#E0ECF8", "E0ECF8"),
     "Надо позвонить": ("#F5EEDB", "F5EEDB"),
     "Плохой / Отказ": ("#F4E3E3", "F4E3E3"),
     "Непонятно / Новый": ("#ECEFF3", "ECEFF3"),
@@ -53,8 +52,6 @@ def detect_status(notes_str, need_str, tkp_str):
         return "Надо позвонить"
     if any(w in txt for w in ["продали", "купили", "приобрел", "хороший", "ткп", "сделал", "меряют"]) or str(tkp_str).strip():
         return "Хороший / В работе"
-    if any(w in txt for w in ["нормальн", "норм", "думают", "считают"]):
-        return "Нормальный"
     return "Непонятно / Новый"
 
 def export_to_excel_bytes(df):
@@ -84,96 +81,81 @@ st.set_page_config(page_title="ХОЛОДМАШ | База клиентов", pa
 
 st.markdown("""
     <style>
+    /* Черная рамка 2px у полей ввода без внутренних арок */
     div[data-baseweb="input"], div[data-baseweb="textarea"], div[data-baseweb="select"] > div {
         border-radius: 8px !important;
-        border: 1.5px solid #94A3B8 !important;
+        border: 2px solid #1E293B !important;
         background-color: #FFFFFF !important;
         box-shadow: none !important;
-    }
-    div[data-baseweb="input"]:focus-within, div[data-baseweb="textarea"]:focus-within {
-        border-color: #2B547E !important;
     }
     .stTextInput input, .stTextArea textarea {
         border: none !important;
         box-shadow: none !important;
         background: transparent !important;
     }
+    /* Основные кнопки с черной рамкой 2px */
     .stButton>button {
         background-color: #2B547E !important;
         color: #F8FAFC !important;
         border-radius: 8px !important;
-        border: none !important;
+        border: 2px solid #1E293B !important;
         font-weight: 600 !important;
         padding: 0.55rem 1rem !important;
     }
     .stButton>button:hover { background-color: #1E3F66 !important; }
 
+    /* 4 матовые кнопки фильтра/статуса в одну линию с черной рамкой 2px */
     div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) div[data-testid="stElementContainer"]:has(.filter-row-marker) {
         display: none !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) button {
         width: 100% !important;
         border-radius: 8px !important;
-        padding: 0.6rem 0.4rem !important;
-        font-weight: 600 !important;
-        color: #263238 !important;
-        border: 1.5px solid #B0BEC5 !important;
+        padding: 0.65rem 0.5rem !important;
+        font-weight: 700 !important;
+        color: #111827 !important;
+        border: 2px solid #1E293B !important;
         margin-top: 0 !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(1) button {
         background-color: #E3EFE8 !important;
-        border-color: #7FA891 !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(2) button {
-        background-color: #E0ECF8 !important;
-        border-color: #7FA3C7 !important;
+        background-color: #F5EEDB !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(3) button {
-        background-color: #F5EEDB !important;
-        border-color: #C7B37E !important;
+        background-color: #F4E3E3 !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(4) button {
-        background-color: #F4E3E3 !important;
-        border-color: #C48B8B !important;
-    }
-    div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(5) button {
         background-color: #ECEFF3 !important;
-        border-color: #9AA5B4 !important;
     }
 
+    /* Карточки клиентов в списке с черной рамкой 2px */
     div[data-testid="stExpander"] {
         border-radius: 10px !important;
-        border: 1px solid #CFD8DC !important;
+        border: 2px solid #1E293B !important;
         overflow: hidden !important;
-        margin-bottom: 8px !important;
+        margin-bottom: 10px !important;
     }
     div[data-testid="stExpander"]:has(.marker-green) summary {
         background-color: #E3EFE8 !important;
-        border-left: 5px solid #5C8A70 !important;
-    }
-    div[data-testid="stExpander"]:has(.marker-blue) summary {
-        background-color: #E0ECF8 !important;
-        border-left: 5px solid #5B84B1 !important;
     }
     div[data-testid="stExpander"]:has(.marker-yellow) summary {
         background-color: #F5EEDB !important;
-        border-left: 5px solid #B59B5A !important;
     }
     div[data-testid="stExpander"]:has(.marker-red) summary {
         background-color: #F4E3E3 !important;
-        border-left: 5px solid #B06A6A !important;
     }
     div[data-testid="stExpander"]:has(.marker-gray) summary {
         background-color: #ECEFF3 !important;
-        border-left: 5px solid #7E8A9A !important;
     }
     .next-calls-box {
         background-color: #F7F4EB;
-        border: 1.5px solid #C7B37E;
+        border: 2px solid #1E293B;
         border-radius: 10px;
         padding: 10px 14px;
         font-size: 13.5px;
-        color: #263238;
+        color: #111827;
         line-height: 1.5;
     }
     </style>
@@ -181,7 +163,6 @@ st.markdown("""
 
 MARKER_CLASS = {
     "Хороший / В работе": "marker-green",
-    "Нормальный": "marker-blue",
     "Надо позвонить": "marker-yellow",
     "Плохой / Отказ": "marker-red",
     "Непонятно / Новый": "marker-gray",
@@ -238,7 +219,7 @@ with tab1:
 
     with col2:
         category = st.selectbox("⚙️ Направление оборудования", options=CATEGORIES, index=0)
-        status_color = st.selectbox("🎨 Цвет / Статус сделки", options=list(STATUS_COLORS.keys()), index=4)
+        status_color = st.selectbox("🎨 Цвет / Статус сделки", options=list(STATUS_COLORS.keys()), index=3)
         use_call_date = st.checkbox("📅 Назначить дату следующего звонка")
         call_date_val = st.date_input("Дата звонка", value=date.today(), disabled=not use_call_date)
         tkp = st.text_input("📄 Номер ТКП", placeholder="205")
@@ -336,7 +317,6 @@ with tab2:
                     with st.expander(header_str):
                         st.markdown(f"<span class='{m_cls}'></span>", unsafe_allow_html=True)
 
-                        # Быстрое переключение статуса клиента в 1 клик прямо наверху карточки
                         st_cols = st.columns(len(status_keys))
                         for s_idx, s_name in enumerate(status_keys):
                             with st_cols[s_idx]:
@@ -428,4 +408,3 @@ with tab4:
 
 conn.close()
 # ==================== КОНЕЦ ЧАСТИ 4 ИЗ 4 ====================
-
