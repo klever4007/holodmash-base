@@ -5,13 +5,13 @@ import time
 import sqlite3
 import base64
 from io import BytesIO
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 import streamlit as st
 import pandas as pd
 from openpyxl.styles import Font, PatternFill, Alignment
 
 DB_FILE = "storage.db"
-LOCK_TIMEOUT = 600  # 10 минут автоматического снятия блокировки
+LOCK_TIMEOUT = 600
 
 STATUS_COLORS = {
     "Хороший / В работе": ("#E3EFE8", "E3EFE8"),
@@ -48,6 +48,17 @@ def normalize_phone(text):
     if len(digits) == 11 and digits[0] in ("7", "8"):
         return digits[1:]
     return digits
+
+def parse_call_date(val):
+    s = str(val or "").strip()
+    if not s or s.lower() in ("none", "nan"):
+        return None
+    for fmt in ("%Y-%m-%d", "%d.%m.%Y"):
+        try:
+            return datetime.strptime(s[:10], fmt).date()
+        except ValueError:
+            continue
+    return None
 
 def detect_status(notes_str, need_str, tkp_str):
     txt = f"{notes_str} {need_str}".lower()
@@ -107,10 +118,13 @@ st.markdown("""
     }
     .stButton>button:hover { background-color: #1E3F66 !important; }
 
-    /* 4 матовые кнопки фильтра/статуса с черной рамкой 2px */
-    div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) div[data-testid="stElementContainer"]:has(.filter-row-marker) {
+    /* Скрываем технические маркеры без сдвига верстки */
+    div[data-testid="stElementContainer"]:has(.filter-row-marker),
+    div[data-testid="stElementContainer"]:has(.row-marker) {
         display: none !important;
     }
+
+    /* 4 матовые кнопки фильтра/статуса в одну линию */
     div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) button {
         width: 100% !important;
         border-radius: 8px !important;
@@ -133,16 +147,36 @@ st.markdown("""
         background-color: #ECEFF3 !important;
     }
 
-    /* Плашки клиентов в списке с черной рамкой 2px */
-    .client-row-card {
-        border: 2px solid #1E293B;
-        border-radius: 10px;
-        padding: 10px 14px;
-        margin-bottom: 6px;
-        font-size: 14px;
-        color: #111827;
-        font-weight: 500;
+    /* Кликабельная плашка клиента на всю ширину с черной рамкой 2px */
+    div[data-testid="stElementContainer"]:has(.row-marker) + div[data-testid="stElementContainer"] button {
+        width: 100% !important;
+        text-align: left !important;
+        justify-content: flex-start !important;
+        border-radius: 10px !important;
+        border: 2px solid #1E293B !important;
+        padding: 11px 15px !important;
+        color: #111827 !important;
+        font-weight: 500 !important;
+        font-size: 14px !important;
+        margin-bottom: 4px !important;
     }
+    div[data-testid="stElementContainer"]:has(.row-marker) + div[data-testid="stElementContainer"] button p {
+        text-align: left !important;
+        width: 100% !important;
+    }
+    div[data-testid="stElementContainer"]:has(.row-green) + div[data-testid="stElementContainer"] button {
+        background-color: #E3EFE8 !important;
+    }
+    div[data-testid="stElementContainer"]:has(.row-yellow) + div[data-testid="stElementContainer"] button {
+        background-color: #F5EEDB !important;
+    }
+    div[data-testid="stElementContainer"]:has(.row-red) + div[data-testid="stElementContainer"] button {
+        background-color: #F4E3E3 !important;
+    }
+    div[data-testid="stElementContainer"]:has(.row-gray) + div[data-testid="stElementContainer"] button {
+        background-color: #ECEFF3 !important;
+    }
+
     .edit-panel-box {
         border: 2px solid #1E293B;
         border-radius: 10px;
@@ -161,6 +195,13 @@ st.markdown("""
     }
     </style>
 """, unsafe_allow_html=True)
+
+ROW_MARKER_CLASS = {
+    "Хороший / В работе": "row-green",
+    "Надо позвонить": "row-yellow",
+    "Плохой / Отказ": "row-red",
+    "Непонятно / Новый": "row-gray",
+}
 
 def calc_textarea_height(text, min_h=110):
     if not text:
@@ -186,22 +227,36 @@ cursor.execute("""
 """)
 ALL_ROWS = cursor.fetchall()
 
-upcoming_calls = sorted(
-    [r for r in ALL_ROWS if r[12] and r[10] != "Плохой / Отказ"],
-    key=lambda x: x[12]
-)
+today_dt = date.today()
+tomorrow_dt = today_dt + timedelta(days=1)
+
+# Собираем все запланированные звонки
+parsed_calls = []
+for r in ALL_ROWS:
+    d_obj = parse_call_date(r[12])
+    if d_obj:
+        parsed_calls.append((d_obj, r))
+parsed_calls.sort(key=lambda x: x[0])
 
 top_l, top_r = st.columns([2.2, 1.5])
 with top_l:
     st.title("❄️ ХОЛОДМАШ | Единая база клиентов")
 with top_r:
-    if upcoming_calls:
+    if parsed_calls:
         lines_html = ["<b>📅 Следующие звонки:</b>"]
-        for r in upcoming_calls[:4]:
-            d_fmt = datetime.strptime(r[12], "%Y-%m-%d").strftime("%d.%m.%Y") if "-" in r[12] else r[12]
+        for d_obj, r in parsed_calls[:5]:
+            d_fmt = d_obj.strftime("%d.%m.%Y")
+            if d_obj == today_dt:
+                when_tag = " (сегодня)"
+            elif d_obj == tomorrow_dt:
+                when_tag = " (завтра)"
+            elif d_obj < today_dt:
+                when_tag = " (просрочено)"
+            else:
+                when_tag = ""
             c_name = r[2] or r[3] or "Клиент"
             c_phone = r[4] or "без номера"
-            lines_html.append(f"• <b>{d_fmt}</b> — {c_name} (<code>{c_phone}</code>)")
+            lines_html.append(f"• <b>{d_fmt}{when_tag}</b> — {c_name} (<code>{c_phone}</code>)")
         st.markdown(f"<div class='next-calls-box'>{'<br>'.join(lines_html)}</div>", unsafe_allow_html=True)
     else:
         st.markdown("<div class='next-calls-box'><b>📅 Следующие звонки:</b><br>Запланированных звонков пока нет</div>", unsafe_allow_html=True)
@@ -226,7 +281,7 @@ with tab1:
         category = st.selectbox("⚙️ Направление оборудования", options=CATEGORIES, index=0)
         status_color = st.selectbox("🎨 Цвет / Статус сделки", options=list(STATUS_COLORS.keys()), index=3)
         use_call_date = st.checkbox("📅 Назначить дату следующего звонка")
-        call_date_val = st.date_input("Дата звонка", value=date.today(), disabled=not use_call_date)
+        call_date_val = st.date_input("Дата звонка", value=tomorrow_dt, disabled=not use_call_date)
         tkp = st.text_input("📄 Номер ТКП", placeholder="205")
 
     need = st.text_area("🎯 Потребность (ТЗ)", height=95, placeholder="Хладоноситель, мощность...")
@@ -313,39 +368,32 @@ with tab2:
 
                 for rec, r_st, r_cdate in records:
                     rec_id, created_at, fio_v, comp_v, phone_v, email_v, city_v, tkp_v, need_v, notes_v, _, _, _, img_v, lock_by, lock_at = rec
-                    bg_hex = STATUS_COLORS[r_st][0]
-                    call_tag = f" | 📅 {r_cdate}" if r_cdate else ""
+                    r_cls = ROW_MARKER_CLASS[r_st]
+                    d_parsed = parse_call_date(r_cdate)
+                    call_tag = f" | 📅 {d_parsed.strftime('%d.%m.%Y')}" if d_parsed else ""
                     raw_desc = (need_v or notes_v or "").replace("\n", " ").strip()
-                    short_desc = (raw_desc[:90] + "...") if len(raw_desc) > 90 else raw_desc
+                    short_desc = (raw_desc[:95] + "...") if len(raw_desc) > 95 else raw_desc
                     desc_tag = f"  —  🎯 {short_desc}" if short_desc else ""
 
                     is_locked_by_other = bool(lock_by and lock_by != my_token and lock_at and (now_ts - float(lock_at) < LOCK_TIMEOUT))
-                    lock_badge = " 🔒 <b>[Занято другим]</b>" if is_locked_by_other else ""
+                    is_open = (st.session_state.editing_id == rec_id)
+                    prefix_icon = "🔒 [Занято другим] " if is_locked_by_other else ("📂 " if is_open else "📋 ")
 
-                    row_c1, row_c2 = st.columns([6.5, 1])
-                    with row_c1:
-                        st.markdown(
-                            f"<div class='client-row-card' style='background-color:{bg_hex};'>"
-                            f"📋 <b>{fio_v or 'Без имени'}</b> | {comp_v or '-'} | 📞 {phone_v or '-'} ({city_v or '-'}) | ТКП: {tkp_v or '-'}{call_tag}{desc_tag}{lock_badge}"
-                            f"</div>",
-                            unsafe_allow_html=True
-                        )
-                    with row_c2:
-                        is_open = (st.session_state.editing_id == rec_id)
-                        if is_locked_by_other:
-                            st.button("🔒 Занято", key=f"lock_{rec_id}", disabled=True, use_container_width=True)
-                        elif not is_open:
-                            if st.button("✏️ Открыть", key=f"open_{rec_id}", use_container_width=True):
-                                # Снимаем старую блокировку текущей сессии и ставим на новую карточку
-                                cursor.execute("UPDATE contacts SET locked_by='', locked_at=0 WHERE locked_by=?", (my_token,))
-                                cursor.execute("UPDATE contacts SET locked_by=?, locked_at=? WHERE id=?", (my_token, now_ts, rec_id))
-                                conn.commit()
-                                st.session_state.editing_id = rec_id
-                                st.session_state.confirm_exit_id = None
-                                st.session_state[f"draft_st_{rec_id}"] = r_st
-                                st.rerun()
-                        else:
-                            st.button("📂 Открыто", key=f"opened_{rec_id}", disabled=True, use_container_width=True)
+                    row_label = f"{prefix_icon}{fio_v or 'Без имени'} | {comp_v or '-'} | 📞 {phone_v or '-'} ({city_v or '-'}) | ТКП: {tkp_v or '-'}{call_tag}{desc_tag}"
+
+                    # Вся плашка клиента — это одна большая кнопка на всю ширину
+                    st.markdown(f"<span class='row-marker {r_cls}'></span>", unsafe_allow_html=True)
+                    row_clicked = st.button(row_label, key=f"row_btn_{rec_id}", disabled=is_locked_by_other, use_container_width=True)
+
+                    if row_clicked and not is_locked_by_other:
+                        if not is_open:
+                            cursor.execute("UPDATE contacts SET locked_by='', locked_at=0 WHERE locked_by=?", (my_token,))
+                            cursor.execute("UPDATE contacts SET locked_by=?, locked_at=? WHERE id=?", (my_token, now_ts, rec_id))
+                            conn.commit()
+                            st.session_state.editing_id = rec_id
+                            st.session_state.confirm_exit_id = None
+                            st.session_state[f"draft_st_{rec_id}"] = r_st
+                            st.rerun()
 # ==================== КОНЕЦ ЧАСТИ 3 ИЗ 4 ====================
 # ==================== НАЧАЛО ЧАСТИ 4 ИЗ 4 ====================
                     if st.session_state.editing_id == rec_id and not is_locked_by_other:
@@ -359,7 +407,6 @@ with tab2:
 
                         st.markdown("<div class='edit-panel-box'>", unsafe_allow_html=True)
 
-                        # Верхняя строка карточки: 4 кнопки цвета (меняют черновик без выхода) + кнопка Закрыть
                         hdr_cols = st.columns([1.2, 1.2, 1.2, 1.2, 0.8])
                         for s_idx, s_name in enumerate(status_keys):
                             with hdr_cols[s_idx]:
@@ -384,10 +431,11 @@ with tab2:
                             n_tkp = ec2.text_input("ТКП", value=tkp_v or "", key=f"tkp_{rec_id}")
                             n_cat = st.selectbox("Направление", CATEGORIES, index=CATEGORIES.index(cat), key=f"cat_{rec_id}")
 
-                            has_d = bool(r_cdate)
+                            d_exist = parse_call_date(r_cdate)
+                            has_d = d_exist is not None
                             u_chk = ec1.checkbox("Назначить звонок", value=has_d, key=f"chk_{rec_id}")
-                            def_d = date.fromisoformat(r_cdate) if has_d else date.today()
-                            u_dt = ec2.date_input("Дата звонка", value=def_d, key=f"dt_{rec_id}")
+                            default_d = d_exist if has_d else tomorrow_dt
+                            u_dt = ec2.date_input("Дата звонка", value=default_d, key=f"dt_{rec_id}")
 
                             b1, b2 = st.columns(2)
                             save_clicked = b1.button("💾 Сохранить", key=f"sv_{rec_id}", use_container_width=True)
@@ -401,6 +449,7 @@ with tab2:
                                 st.image(img_v, use_container_width=True)
 
                         fin_d = u_dt.isoformat() if u_chk else ""
+                        orig_d = d_exist.isoformat() if d_exist else ""
                         has_changes = (
                             n_fio != (fio_v or "") or
                             n_comp != (comp_v or "") or
@@ -410,12 +459,12 @@ with tab2:
                             n_tkp != (tkp_v or "") or
                             n_cat != cat or
                             cur_draft_st != r_st or
-                            fin_d != r_cdate or
+                            fin_d != orig_d or
                             n_need != (need_v or "") or
                             n_notes != (notes_v or "")
                         )
 
-                        if close_pressed:
+                        if close_pressed or (row_clicked and is_open):
                             if has_changes:
                                 st.session_state.confirm_exit_id = rec_id
                                 st.rerun()
