@@ -568,163 +568,160 @@ with tab2:
 
                         _, edit_center, _ = st.columns([0.15, 2.7, 0.15])
                         with edit_center:
-                            st.markdown("<div class='edit-panel-box'>", unsafe_allow_html=True)
+                            with st.container(border=True):
+                                hdr_cols = st.columns([1.2, 1.2, 1.2, 1.2, 0.85])
+                                for s_idx, s_name in enumerate(status_keys):
+                                    with hdr_cols[s_idx]:
+                                        if s_idx == 0:
+                                            st.markdown("<span class='filter-row-marker'></span>", unsafe_allow_html=True)
+                                        s_lbl = f"✓ {s_name}" if s_name == cur_draft_st else s_name
+                                        if st.button(s_lbl, key=f"st_sel_{rec_id}_{s_idx}", use_container_width=True):
+                                            st.session_state[draft_key] = s_name
+                                            st.rerun()
 
-                            hdr_cols = st.columns([1.2, 1.2, 1.2, 1.2, 0.85])
-                            for s_idx, s_name in enumerate(status_keys):
-                                with hdr_cols[s_idx]:
-                                    if s_idx == 0:
-                                        st.markdown("<span class='filter-row-marker'></span>", unsafe_allow_html=True)
-                                    s_lbl = f"✓ {s_name}" if s_name == cur_draft_st else s_name
-                                    if st.button(s_lbl, key=f"st_sel_{rec_id}_{s_idx}", use_container_width=True):
-                                        st.session_state[draft_key] = s_name
-                                        st.rerun()
+                                with hdr_cols[4]:
+                                    close_pressed = st.button("✖ Закрыть", key=f"cls_{rec_id}", use_container_width=True)
 
-                            with hdr_cols[4]:
-                                close_pressed = st.button("✖ Закрыть", key=f"cls_{rec_id}", use_container_width=True)
+                                c_left, c_right = st.columns([1.15, 1])
+                                with c_left:
+                                    r1c1, r1c2 = st.columns(2)
+                                    n_fio = r1c1.text_input("ФИО", value=fio_v or "", key=f"fio_{rec_id}")
+                                    n_phone = r1c2.text_input("Телефон", value=phone_v or "", key=f"ph_{rec_id}")
 
-                            c_left, c_right = st.columns([1.15, 1])
-                            with c_left:
-                                r1c1, r1c2 = st.columns(2)
-                                n_fio = r1c1.text_input("ФИО", value=fio_v or "", key=f"fio_{rec_id}")
-                                n_phone = r1c2.text_input("Телефон", value=phone_v or "", key=f"ph_{rec_id}")
+                                    r2c1, r2c2 = st.columns(2)
+                                    n_comp = r2c1.text_input("Компания", value=comp_v or "", key=f"comp_{rec_id}")
+                                    n_city = r2c2.text_input("Город", value=city_v or "", key=f"ct_{rec_id}")
 
-                                r2c1, r2c2 = st.columns(2)
-                                n_comp = r2c1.text_input("Компания", value=comp_v or "", key=f"comp_{rec_id}")
-                                n_city = r2c2.text_input("Город", value=city_v or "", key=f"ct_{rec_id}")
+                                    r3c1, r3c2 = st.columns(2)
+                                    n_email = r3c1.text_input("Email", value=email_v or "", key=f"em_{rec_id}")
+                                    n_tkp = r3c2.text_input("ТКП", value=tkp_v or "", key=f"tkp_{rec_id}")
 
-                                r3c1, r3c2 = st.columns(2)
-                                n_email = r3c1.text_input("Email", value=email_v or "", key=f"em_{rec_id}")
-                                n_tkp = r3c2.text_input("ТКП", value=tkp_v or "", key=f"tkp_{rec_id}")
+                                    r4c1, r4c2 = st.columns(2)
+                                    n_cat = r4c1.selectbox("Направление", CATEGORIES, index=CATEGORIES.index(cat), key=f"cat_{rec_id}")
 
-                                r4c1, r4c2 = st.columns(2)
-                                n_cat = r4c1.selectbox("Направление", CATEGORIES, index=CATEGORIES.index(cat), key=f"cat_{rec_id}")
+                                    d_exist = parse_call_date(r_cdate)
+                                    has_d = d_exist is not None
+                                    default_d = d_exist if has_d else tomorrow_dt
+                                    u_dt = r4c2.date_input("Дата звонка", value=default_d, key=f"dt_{rec_id}")
 
-                                d_exist = parse_call_date(r_cdate)
-                                has_d = d_exist is not None
-                                default_d = d_exist if has_d else tomorrow_dt
-                                u_dt = r4c2.date_input("Дата звонка", value=default_d, key=f"dt_{rec_id}")
+                                    r5c1, r5c2, r5c3 = st.columns([1.2, 1, 1])
+                                    u_chk = r5c1.checkbox("Звонок активен", value=has_d, key=f"chk_{rec_id}")
+                                    save_clicked = r5c2.button("💾 Сохранить", key=f"sv_{rec_id}", use_container_width=True)
+                                    del_clicked = r5c3.button("🗑️ Удалить", key=f"dl_rec_{rec_id}", use_container_width=True)
 
-                                r5c1, r5c2, r5c3 = st.columns([1.2, 1, 1])
-                                u_chk = r5c1.checkbox("Звонок активен", value=has_d, key=f"chk_{rec_id}")
-                                save_clicked = r5c2.button("💾 Сохранить", key=f"sv_{rec_id}", use_container_width=True)
-                                del_clicked = r5c3.button("🗑️ Удалить", key=f"dl_rec_{rec_id}", use_container_width=True)
+                                with c_right:
+                                    n_need = st.text_area("Потребность (ТЗ)", value=need_v or "", height=max(95, calc_textarea_height(need_v, min_h=95)), key=f"nd_{rec_id}")
+                                    n_notes = st.text_area("Рабочие заметки / Описание", value=notes_v or "", height=max(95, calc_textarea_height(notes_v, min_h=95)), key=f"nt_{rec_id}")
+                                    if isinstance(img_v, str) and img_v.startswith("data:image"):
+                                        st.markdown("**Скриншот переписки:**")
+                                        st.image(img_v, use_container_width=True)
 
-                            with c_right:
-                                n_need = st.text_area("Потребность (ТЗ)", value=need_v or "", height=max(95, calc_textarea_height(need_v, min_h=95)), key=f"nd_{rec_id}")
-                                n_notes = st.text_area("Рабочие заметки / Описание", value=notes_v or "", height=max(95, calc_textarea_height(notes_v, min_h=95)), key=f"nt_{rec_id}")
-                                if isinstance(img_v, str) and img_v.startswith("data:image"):
-                                    st.markdown("**Скриншот переписки:**")
-                                    st.image(img_v, use_container_width=True)
-
-                            fin_d = u_dt.isoformat() if u_chk else ""
-                            orig_d = d_exist.isoformat() if d_exist else ""
-                            has_changes = (
-                                n_fio != (fio_v or "") or
-                                n_comp != (comp_v or "") or
-                                n_phone != (phone_v or "") or
-                                n_email != (email_v or "") or
-                                n_city != (city_v or "") or
-                                n_tkp != (tkp_v or "") or
-                                n_cat != cat or
-                                cur_draft_st != r_st or
-                                fin_d != orig_d or
-                                n_need != (need_v or "") or
-                                n_notes != (notes_v or "")
-                            )
+                                fin_d = u_dt.isoformat() if u_chk else ""
+                                orig_d = d_exist.isoformat() if d_exist else ""
+                                has_changes = (
+                                    n_fio != (fio_v or "") or
+                                    n_comp != (comp_v or "") or
+                                    n_phone != (phone_v or "") or
+                                    n_email != (email_v or "") or
+                                    n_city != (city_v or "") or
+                                    n_tkp != (tkp_v or "") or
+                                    n_cat != cat or
+                                    cur_draft_st != r_st or
+                                    fin_d != orig_d or
+                                    n_need != (need_v or "") or
+                                    n_notes != (notes_v or "")
+                                )
 # ==================== КОНЕЦ ЧАСТИ 5 ИЗ 6 ====================
 
 # ==================== НАЧАЛО ЧАСТИ 6 ИЗ 6 ====================
-                        if close_pressed or (row_clicked and is_open):
-                            if has_changes:
-                                st.session_state.confirm_exit_id = rec_id
-                                st.rerun()
-                            else:
-                                cursor.execute("UPDATE contacts SET locked_by='', locked_at=0 WHERE id=?", (rec_id,))
-                                conn.commit()
-                                st.session_state.editing_id = None
-                                st.rerun()
+                                if close_pressed or (row_clicked and is_open):
+                                    if has_changes:
+                                        st.session_state.confirm_exit_id = rec_id
+                                        st.rerun()
+                                    else:
+                                        cursor.execute("UPDATE contacts SET locked_by='', locked_at=0 WHERE id=?", (rec_id,))
+                                        conn.commit()
+                                        st.session_state.editing_id = None
+                                        st.rerun()
 
-                        if st.session_state.confirm_exit_id == rec_id:
-                            st.warning("⚠️ **В карточке есть несохраненные изменения. Сохранить перед выходом?**")
-                            q1, q2 = st.columns(2)
-                            if q1.button("✅ Да, сохранить и выйти", key=f"yes_ex_{rec_id}", use_container_width=True):
-                                cursor.execute("""
-                                    UPDATE contacts SET fio=?, company=?, phone=?, email=?, city=?, tkp=?, category=?, status_color=?, call_date=?, need=?, notes=?, locked_by='', locked_at=0
-                                    WHERE id=?
-                                """, (n_fio, n_comp, n_phone, n_email, n_city, n_tkp, n_cat, cur_draft_st, fin_d, n_need, n_notes, rec_id))
-                                conn.commit()
-                                st.session_state.editing_id = None
-                                st.session_state.confirm_exit_id = None
-                                st.session_state.saved_notice = f"✅ Изменения по клиенту «{n_fio or n_phone}» сохранены!"
-                                st.rerun()
-                            if q2.button("❌ Нет, выйти без сохранения", key=f"no_ex_{rec_id}", use_container_width=True):
-                                cursor.execute("UPDATE contacts SET locked_by='', locked_at=0 WHERE id=?", (rec_id,))
-                                conn.commit()
-                                st.session_state.editing_id = None
-                                st.session_state.confirm_exit_id = None
-                                st.rerun()
+                                if st.session_state.confirm_exit_id == rec_id:
+                                    st.warning("⚠️ **В карточке есть несохраненные изменения. Сохранить перед выходом?**")
+                                    q1, q2 = st.columns(2)
+                                    if q1.button("✅ Да, сохранить и выйти", key=f"yes_ex_{rec_id}", use_container_width=True):
+                                        cursor.execute("""
+                                            UPDATE contacts SET fio=?, company=?, phone=?, email=?, city=?, tkp=?, category=?, status_color=?, call_date=?, need=?, notes=?, locked_by='', locked_at=0
+                                            WHERE id=?
+                                        """, (n_fio, n_comp, n_phone, n_email, n_city, n_tkp, n_cat, cur_draft_st, fin_d, n_need, n_notes, rec_id))
+                                        conn.commit()
+                                        st.session_state.editing_id = None
+                                        st.session_state.confirm_exit_id = None
+                                        st.session_state.saved_notice = f"✅ Изменения по клиенту «{n_fio or n_phone}» сохранены!"
+                                        st.rerun()
+                                    if q2.button("❌ Нет, выйти без сохранения", key=f"no_ex_{rec_id}", use_container_width=True):
+                                        cursor.execute("UPDATE contacts SET locked_by='', locked_at=0 WHERE id=?", (rec_id,))
+                                        conn.commit()
+                                        st.session_state.editing_id = None
+                                        st.session_state.confirm_exit_id = None
+                                        st.rerun()
 
-                        if save_clicked:
-                            cursor.execute("""
-                                UPDATE contacts SET fio=?, company=?, phone=?, email=?, city=?, tkp=?, category=?, status_color=?, call_date=?, need=?, notes=?, locked_by='', locked_at=0
-                                WHERE id=?
-                            """, (n_fio, n_comp, n_phone, n_email, n_city, n_tkp, n_cat, cur_draft_st, fin_d, n_need, n_notes, rec_id))
-                            conn.commit()
-                            st.session_state.editing_id = None
-                            st.session_state.confirm_exit_id = None
-                            st.session_state.saved_notice = f"✅ Изменения по клиенту «{n_fio or n_phone}» сохранены!"
-                            st.rerun()
+                                if save_clicked:
+                                    cursor.execute("""
+                                        UPDATE contacts SET fio=?, company=?, phone=?, email=?, city=?, tkp=?, category=?, status_color=?, call_date=?, need=?, notes=?, locked_by='', locked_at=0
+                                        WHERE id=?
+                                    """, (n_fio, n_comp, n_phone, n_email, n_city, n_tkp, n_cat, cur_draft_st, fin_d, n_need, n_notes, rec_id))
+                                    conn.commit()
+                                    st.session_state.editing_id = None
+                                    st.session_state.confirm_exit_id = None
+                                    st.session_state.saved_notice = f"✅ Изменения по клиенту «{n_fio or n_phone}» сохранены!"
+                                    st.rerun()
 
-                        if del_clicked:
-                            cursor.execute("DELETE FROM contacts WHERE id=?", (rec_id,))
-                            conn.commit()
-                            st.session_state.editing_id = None
-                            st.session_state.confirm_exit_id = None
-                            st.session_state.saved_notice = "🗑️ Карточка клиента удалена."
-                            st.rerun()
-
-                        st.markdown("</div>", unsafe_allow_html=True)
+                                if del_clicked:
+                                    cursor.execute("DELETE FROM contacts WHERE id=?", (rec_id,))
+                                    conn.commit()
+                                    st.session_state.editing_id = None
+                                    st.session_state.confirm_exit_id = None
+                                    st.session_state.saved_notice = "🗑️ Карточка клиента удалена."
+                                    st.rerun()
             else:
                 st.info(f"В направлении '{cat}' пока нет записей по выбранным фильтрам.")
 
 with tab4:
     _, imp_center, _ = st.columns([0.5, 2, 0.5])
     with imp_center:
-        st.markdown("<div class='edit-panel-box'>", unsafe_allow_html=True)
-        st.markdown("### 📥 Импорт клиентов из Excel")
-        st.caption("Загрузите файл База.xlsx — новые клиенты автоматически распределятся по цветам и направлениям.")
-        xlsx_up = st.file_uploader("Выберите файл Excel (.xlsx)", type=["xlsx"])
-        if xlsx_up is not None:
-            df_in = pd.read_excel(xlsx_up).fillna("")
-            st.write(f"Найдено строк в файле: **{len(df_in)}**")
-            st.dataframe(df_in.head(5), use_container_width=True)
-            if st.button("🚀 Перенести клиентов в базу", use_container_width=True):
-                existing_phones = {normalize_phone(r[4]) for r in ALL_ROWS if normalize_phone(r[4])}
-                added = 0
-                now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
-                for _, row in df_in.iterrows():
-                    vals = [str(x).strip() for x in row.tolist()]
-                    vals += [""] * (10 - len(vals))
-                    fio_i, comp_i, ph_i, em_i, need_i, cat_i, city_i, tkp_i, notes_i, st_i = vals[:10]
-                    if not fio_i and not ph_i:
-                        continue
-                    norm_p = normalize_phone(ph_i)
-                    if norm_p and norm_p in existing_phones:
-                        continue
-                    final_st = st_i if st_i in STATUS_COLORS else detect_status(notes_i, need_i, tkp_i)
-                    final_cat = cat_i if cat_i in CATEGORIES else "Чиллеры"
-                    cursor.execute("""
-                        INSERT INTO contacts (fio, company, phone, email, need, category, city, tkp, notes, status_color, call_date, image_url, created_at, locked_by, locked_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """, (fio_i, comp_i, ph_i, em_i, need_i, final_cat, city_i, tkp_i, notes_i, final_st, "", "-", now_str, "", 0.0))
-                    if norm_p:
-                        existing_phones.add(norm_p)
-                    added += 1
-                conn.commit()
-                st.success(f"Готово! Добавлено клиентов из Excel: {added}")
-                st.rerun()
-        st.markdown("</div>", unsafe_allow_html=True)
+        with st.container(border=True):
+            st.markdown("### 📥 Импорт клиентов из Excel")
+            st.caption("Загрузите файл База.xlsx — новые клиенты автоматически распределятся по цветам и направлениям.")
+            xlsx_up = st.file_uploader("Выберите файл Excel (.xlsx)", type=["xlsx"])
+            if xlsx_up is not None:
+                df_in = pd.read_excel(xlsx_up).fillna("")
+                st.write(f"Найдено строк в файле: **{len(df_in)}**")
+                st.dataframe(df_in.head(5), use_container_width=True)
+                if st.button("🚀 Перенести клиентов в базу", use_container_width=True):
+                    existing_phones = {normalize_phone(r[4]) for r in ALL_ROWS if normalize_phone(r[4])}
+                    added = 0
+                    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+                    for _, row in df_in.iterrows():
+                        vals = [str(x).strip() for x in row.tolist()]
+                        vals += [""] * (10 - len(vals))
+                        fio_i, comp_i, ph_i, em_i, need_i, cat_i, city_i, tkp_i, notes_i, st_i = vals[:10]
+                        if not fio_i and not ph_i:
+                            continue
+                        norm_p = normalize_phone(ph_i)
+                        if norm_p and norm_p in existing_phones:
+                            continue
+                        final_st = st_i if st_i in STATUS_COLORS else detect_status(notes_i, need_i, tkp_i)
+                        final_cat = cat_i if cat_i in CATEGORIES else "Чиллеры"
+                        cursor.execute("""
+                            INSERT INTO contacts (fio, company, phone, email, need, category, city, tkp, notes, status_color, call_date, image_url, created_at, locked_by, locked_at)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """, (fio_i, comp_i, ph_i, em_i, need_i, final_cat, city_i, tkp_i, notes_i, final_st, "", "-", now_str, "", 0.0))
+                        if norm_p:
+                            existing_phones.add(norm_p)
+                        added += 1
+                    conn.commit()
+                    st.success(f"Готово! Добавлено клиентов из Excel: {added}")
+                    st.rerun()
 
 conn.close()
 # ==================== КОНЕЦ ЧАСТИ 6 ИЗ 6 ====================
+
