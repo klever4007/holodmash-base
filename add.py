@@ -568,65 +568,74 @@ with tab2:
                             st.session_state[draft_key] = r_st
                         cur_draft_st = st.session_state[draft_key]
 
-                        st.markdown("<div class='edit-panel-box'>", unsafe_allow_html=True)
+                        _, edit_center, _ = st.columns([0.15, 2.7, 0.15])
+                        with edit_center:
+                            st.markdown("<div class='edit-panel-box'>", unsafe_allow_html=True)
 
-                        hdr_cols = st.columns([1.2, 1.2, 1.2, 1.2, 0.8])
-                        for s_idx, s_name in enumerate(status_keys):
-                            with hdr_cols[s_idx]:
-                                if s_idx == 0:
-                                    st.markdown("<span class='filter-row-marker'></span>", unsafe_allow_html=True)
-                                s_lbl = f"✓ {s_name}" if s_name == cur_draft_st else s_name
-                                if st.button(s_lbl, key=f"st_sel_{rec_id}_{s_idx}", use_container_width=True):
-                                    st.session_state[draft_key] = s_name
-                                    st.rerun()
+                            hdr_cols = st.columns([1.2, 1.2, 1.2, 1.2, 0.85])
+                            for s_idx, s_name in enumerate(status_keys):
+                                with hdr_cols[s_idx]:
+                                    if s_idx == 0:
+                                        st.markdown("<span class='filter-row-marker'></span>", unsafe_allow_html=True)
+                                    s_lbl = f"✓ {s_name}" if s_name == cur_draft_st else s_name
+                                    if st.button(s_lbl, key=f"st_sel_{rec_id}_{s_idx}", use_container_width=True):
+                                        st.session_state[draft_key] = s_name
+                                        st.rerun()
 
-                        with hdr_cols[4]:
-                            close_pressed = st.button("✖ Закрыть", key=f"cls_{rec_id}", use_container_width=True)
+                            with hdr_cols[4]:
+                                close_pressed = st.button("✖ Закрыть", key=f"cls_{rec_id}", use_container_width=True)
 
-                        c_left, c_right = st.columns([1.15, 1])
-                        with c_left:
-                            ec1, ec2 = st.columns(2)
-                            n_fio = ec1.text_input("ФИО", value=fio_v or "", key=f"fio_{rec_id}")
-                            n_comp = ec2.text_input("Компания", value=comp_v or "", key=f"comp_{rec_id}")
-                            n_phone = ec1.text_input("Телефон", value=phone_v or "", key=f"ph_{rec_id}")
-                            n_email = ec2.text_input("Email", value=email_v or "", key=f"em_{rec_id}")
-                            n_city = ec1.text_input("Город", value=city_v or "", key=f"ct_{rec_id}")
-                            n_tkp = ec2.text_input("ТКП", value=tkp_v or "", key=f"tkp_{rec_id}")
-                            n_cat = st.selectbox("Направление", CATEGORIES, index=CATEGORIES.index(cat), key=f"cat_{rec_id}")
+                            c_left, c_right = st.columns([1.15, 1])
+                            with c_left:
+                                r1c1, r1c2 = st.columns(2)
+                                n_fio = r1c1.text_input("ФИО", value=fio_v or "", key=f"fio_{rec_id}")
+                                n_phone = r1c2.text_input("Телефон", value=phone_v or "", key=f"ph_{rec_id}")
 
-                            d_exist = parse_call_date(r_cdate)
-                            has_d = d_exist is not None
-                            u_chk = ec1.checkbox("Назначить звонок", value=has_d, key=f"chk_{rec_id}")
-                            default_d = d_exist if has_d else tomorrow_dt
-                            u_dt = ec2.date_input("Дата звонка", value=default_d, key=f"dt_{rec_id}")
+                                r2c1, r2c2 = st.columns(2)
+                                n_comp = r2c1.text_input("Компания", value=comp_v or "", key=f"comp_{rec_id}")
+                                n_city = r2c2.text_input("Город", value=city_v or "", key=f"ct_{rec_id}")
 
-                            b1, b2 = st.columns(2)
-                            save_clicked = b1.button("💾 Сохранить", key=f"sv_{rec_id}", use_container_width=True)
-                            del_clicked = b2.button("🗑️ Удалить", key=f"dl_rec_{rec_id}", use_container_width=True)
+                                r3c1, r3c2 = st.columns(2)
+                                n_email = r3c1.text_input("Email", value=email_v or "", key=f"em_{rec_id}")
+                                n_tkp = r3c2.text_input("ТКП", value=tkp_v or "", key=f"tkp_{rec_id}")
 
-                        with c_right:
-                            n_need = st.text_area("Потребность (ТЗ)", value=need_v or "", height=calc_textarea_height(need_v), key=f"nd_{rec_id}")
-                            n_notes = st.text_area("Рабочие заметки / Описание", value=notes_v or "", height=calc_textarea_height(notes_v), key=f"nt_{rec_id}")
-                            if isinstance(img_v, str) and img_v.startswith("data:image"):
-                                st.markdown("**Скриншот переписки:**")
-                                st.image(img_v, use_container_width=True)
+                                r4c1, r4c2 = st.columns(2)
+                                n_cat = r4c1.selectbox("Направление", CATEGORIES, index=CATEGORIES.index(cat), key=f"cat_{rec_id}")
 
-                        fin_d = u_dt.isoformat() if u_chk else ""
-                        orig_d = d_exist.isoformat() if d_exist else ""
-                        has_changes = (
-                            n_fio != (fio_v or "") or
-                            n_comp != (comp_v or "") or
-                            n_phone != (phone_v or "") or
-                            n_email != (email_v or "") or
-                            n_city != (city_v or "") or
-                            n_tkp != (tkp_v or "") or
-                            n_cat != cat or
-                            cur_draft_st != r_st or
-                            fin_d != orig_d or
-                            n_need != (need_v or "") or
-                            n_notes != (notes_v or "")
-                        )
+                                d_exist = parse_call_date(r_cdate)
+                                has_d = d_exist is not None
+                                default_d = d_exist if has_d else tomorrow_dt
+                                u_dt = r4c2.date_input("Дата звонка", value=default_d, key=f"dt_{rec_id}")
+
+                                r5c1, r5c2, r5c3 = st.columns([1.2, 1, 1])
+                                u_chk = r5c1.checkbox("Звонок активен", value=has_d, key=f"chk_{rec_id}")
+                                save_clicked = r5c2.button("💾 Сохранить", key=f"sv_{rec_id}", use_container_width=True)
+                                del_clicked = r5c3.button("🗑️ Удалить", key=f"dl_rec_{rec_id}", use_container_width=True)
+
+                            with c_right:
+                                n_need = st.text_area("Потребность (ТЗ)", value=need_v or "", height=max(95, calc_textarea_height(need_v, min_h=95)), key=f"nd_{rec_id}")
+                                n_notes = st.text_area("Рабочие заметки / Описание", value=notes_v or "", height=max(95, calc_textarea_height(notes_v, min_h=95)), key=f"nt_{rec_id}")
+                                if isinstance(img_v, str) and img_v.startswith("data:image"):
+                                    st.markdown("**Скриншот переписки:**")
+                                    st.image(img_v, use_container_width=True)
+
+                            fin_d = u_dt.isoformat() if u_chk else ""
+                            orig_d = d_exist.isoformat() if d_exist else ""
+                            has_changes = (
+                                n_fio != (fio_v or "") or
+                                n_comp != (comp_v or "") or
+                                n_phone != (phone_v or "") or
+                                n_email != (email_v or "") or
+                                n_city != (city_v or "") or
+                                n_tkp != (tkp_v or "") or
+                                n_cat != cat or
+                                cur_draft_st != r_st or
+                                fin_d != orig_d or
+                                n_need != (need_v or "") or
+                                n_notes != (notes_v or "")
+                            )
 # ==================== КОНЕЦ ЧАСТИ 5 ИЗ 6 ====================
+
 # ==================== НАЧАЛО ЧАСТИ 6 ИЗ 6 ====================
                         if close_pressed or (row_clicked and is_open):
                             if has_changes:
