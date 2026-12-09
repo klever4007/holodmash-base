@@ -447,35 +447,14 @@ with tab2:
                 st.session_state.active_status_filter = None if is_active else st_name
                 st.rerun()
 
-    # Фиксированный порядок направлений (никогда не прыгает)
+    if st.session_state.scroll_to_edit and st.session_state.editing_id:
+        st.session_state.scroll_to_edit = False
+
     sub_tabs = st.tabs([f"📦 {cat}" for cat in CATEGORIES])
 
     q_lower = search.lower().strip()
     q_phone = normalize_phone(search)
     active_flt = st.session_state.active_status_filter
-
-    # Если нажали на звонок сверху — автоматически переключаемся на вкладку направления этого клиента и прокручиваем к нему
-    if st.session_state.scroll_to_edit and st.session_state.editing_id:
-        target_row = next((x for x in ALL_ROWS if x[0] == st.session_state.editing_id), None)
-        target_cat = target_row[11] if (target_row and target_row[11] in CATEGORIES) else "Другое"
-        target_tab_idx = CATEGORIES.index(target_cat)
-        st.session_state.scroll_to_edit = False
-        st.components.v1.html(f"""
-            <script>
-            setTimeout(function() {{
-                const doc = window.parent.document;
-                const tabLists = doc.querySelectorAll('div[data-baseweb="tab-list"]');
-                if (tabLists.length > 1) {{
-                    const subTabs = tabLists[1].querySelectorAll('button[role="tab"]');
-                    if (subTabs[{target_tab_idx}]) subTabs[{target_tab_idx}].click();
-                }}
-                setTimeout(function() {{
-                    const panel = doc.querySelector('.edit-panel-box');
-                    if (panel) panel.scrollIntoView({{behavior: 'smooth', block: 'center'}});
-                }}, 250);
-            }}, 150);
-            </script>
-        """, height=0)
 
     for i, cat in enumerate(CATEGORIES):
         with sub_tabs[i]:
@@ -536,6 +515,7 @@ with tab2:
                             st.session_state[f"draft_st_{rec_id}"] = r_st
                             st.rerun()
 # ==================== КОНЕЦ ЧАСТИ 4 ИЗ 5 ====================
+
 
 # ==================== НАЧАЛО ЧАСТИ 5 ИЗ 5 ====================
                     if st.session_state.editing_id == rec_id and not is_locked_by_other:
