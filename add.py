@@ -10,9 +10,10 @@ from openpyxl.styles import Font, PatternFill, Alignment
 
 DB_FILE = "storage.db"
 
-# Спокойные матовые оттенки
+# Спокойные матовые оттенки (добавлен "Нормальный")
 STATUS_COLORS = {
     "Хороший / В работе": ("#E3EFE8", "E3EFE8"),
+    "Нормальный": ("#E0ECF8", "E0ECF8"),
     "Надо позвонить": ("#F5EEDB", "F5EEDB"),
     "Плохой / Отказ": ("#F4E3E3", "F4E3E3"),
     "Непонятно / Новый": ("#ECEFF3", "ECEFF3"),
@@ -53,6 +54,8 @@ def detect_status(notes_str, need_str, tkp_str):
         return "Надо позвонить"
     if any(w in txt for w in ["продали", "купили", "приобрел", "хороший", "ткп", "сделал", "меряют"]) or str(tkp_str).strip():
         return "Хороший / В работе"
+    if any(w in txt for w in ["нормальн", "норм", "думают", "считают"]):
+        return "Нормальный"
     return "Непонятно / Новый"
 
 def export_to_excel_bytes(df):
@@ -77,6 +80,7 @@ def export_to_excel_bytes(df):
                 c.alignment = Alignment(wrap_text=True, vertical="top")
     return output.getvalue()
 # ==================== КОНЕЦ ЧАСТИ 1 ИЗ 4 ====================
+
 # ==================== НАЧАЛО ЧАСТИ 2 ИЗ 4 ====================
 st.set_page_config(page_title="ХОЛОДМАШ | База клиентов", page_icon="❄️", layout="wide")
 
@@ -108,14 +112,14 @@ st.markdown("""
     }
     .stButton>button:hover { background-color: #1E3F66 !important; }
 
-    /* Цветные кнопки фильтра в одну линию (матовые оттенки) */
+    /* Цветные кнопки фильтра в одну линию (5 матовых оттенков) */
     div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) div[data-testid="stElementContainer"]:has(.filter-row-marker) {
         display: none !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) button {
         width: 100% !important;
         border-radius: 8px !important;
-        padding: 0.6rem 0.5rem !important;
+        padding: 0.6rem 0.4rem !important;
         font-weight: 600 !important;
         color: #263238 !important;
         border: 1.5px solid #B0BEC5 !important;
@@ -126,14 +130,18 @@ st.markdown("""
         border-color: #7FA891 !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(2) button {
+        background-color: #E0ECF8 !important;
+        border-color: #7FA3C7 !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(3) button {
         background-color: #F5EEDB !important;
         border-color: #C7B37E !important;
     }
-    div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(3) button {
+    div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(4) button {
         background-color: #F4E3E3 !important;
         border-color: #C48B8B !important;
     }
-    div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(4) button {
+    div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(5) button {
         background-color: #ECEFF3 !important;
         border-color: #9AA5B4 !important;
     }
@@ -148,6 +156,10 @@ st.markdown("""
     div[data-testid="stExpander"]:has(.marker-green) summary {
         background-color: #E3EFE8 !important;
         border-left: 5px solid #5C8A70 !important;
+    }
+    div[data-testid="stExpander"]:has(.marker-blue) summary {
+        background-color: #E0ECF8 !important;
+        border-left: 5px solid #5B84B1 !important;
     }
     div[data-testid="stExpander"]:has(.marker-yellow) summary {
         background-color: #F5EEDB !important;
@@ -175,6 +187,7 @@ st.markdown("""
 
 MARKER_CLASS = {
     "Хороший / В работе": "marker-green",
+    "Нормальный": "marker-blue",
     "Надо позвонить": "marker-yellow",
     "Плохой / Отказ": "marker-red",
     "Непонятно / Новый": "marker-gray",
@@ -231,7 +244,7 @@ with tab1:
 
     with col2:
         category = st.selectbox("⚙️ Направление оборудования", options=CATEGORIES, index=0)
-        status_color = st.selectbox("🎨 Цвет / Статус сделки", options=list(STATUS_COLORS.keys()), index=3)
+        status_color = st.selectbox("🎨 Цвет / Статус сделки", options=list(STATUS_COLORS.keys()), index=4)
         use_call_date = st.checkbox("📅 Назначить дату следующего звонка")
         call_date_val = st.date_input("Дата звонка", value=date.today(), disabled=not use_call_date)
         tkp = st.text_input("📄 Номер ТКП", placeholder="205")
@@ -259,6 +272,7 @@ with tab1:
             st.success(f"✔️ Клиент '{fio or phone}' успешно добавлен в направление '{category}'!")
             st.rerun()
 # ==================== КОНЕЦ ЧАСТИ 2 ИЗ 4 ====================
+
             # ==================== НАЧАЛО ЧАСТИ 3 ИЗ 4 ====================
 with tab2:
     search = st.text_input("🔎 Быстрый поиск (ФИО, тел +7/8/-, Город, Компания, кВт)")
