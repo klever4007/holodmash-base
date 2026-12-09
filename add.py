@@ -1,4 +1,4 @@
-# ==================== НАЧАЛО ЧАСТИ 1 ИЗ 4 ====================
+# ==================== НАЧАЛО ЧАСТИ 1 ИЗ 5 ====================
 import re
 import uuid
 import time
@@ -91,12 +91,15 @@ def export_to_excel_bytes(df):
                 c.fill = fill
                 c.alignment = Alignment(wrap_text=True, vertical="top")
     return output.getvalue()
-# ==================== КОНЕЦ ЧАСТИ 1 ИЗ 4 ====================
-# ==================== НАЧАЛО ЧАСТИ 2 ИЗ 4 ====================
+# ==================== КОНЕЦ ЧАСТИ 1 ИЗ 5 ====================
+# ==================== НАЧАЛО ЧАСТИ 2 ИЗ 5 ====================
 st.set_page_config(page_title="ХОЛОДМАШ | База клиентов", page_icon="❄️", layout="wide")
 
 st.markdown("""
     <style>
+    html, body, [class*="css"], .stMarkdown, button, input, textarea {
+        font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif !important;
+    }
     div[data-baseweb="input"], div[data-baseweb="textarea"], div[data-baseweb="select"] > div {
         border-radius: 8px !important;
         border: 2px solid #1E293B !important;
@@ -107,6 +110,7 @@ st.markdown("""
         border: none !important;
         box-shadow: none !important;
         background: transparent !important;
+        font-size: 14.5px !important;
     }
     .stButton>button {
         background-color: #2B547E !important;
@@ -118,18 +122,17 @@ st.markdown("""
     }
     .stButton>button:hover { background-color: #1E3F66 !important; }
 
-    /* Скрываем технические маркеры без сдвига верстки */
     div[data-testid="stElementContainer"]:has(.filter-row-marker),
-    div[data-testid="stElementContainer"]:has(.row-marker) {
+    div[data-testid="stElementContainer"]:has(.row-marker),
+    div[data-testid="stElementContainer"]:has(.call-btn-marker) {
         display: none !important;
     }
 
-    /* 4 матовые кнопки фильтра/статуса в одну линию */
     div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) button {
         width: 100% !important;
         border-radius: 8px !important;
         padding: 0.6rem 0.5rem !important;
-        font-weight: 700 !important;
+        font-weight: 600 !important;
         color: #111827 !important;
         border: 2px solid #1E293B !important;
         margin-top: 0 !important;
@@ -147,7 +150,6 @@ st.markdown("""
         background-color: #ECEFF3 !important;
     }
 
-    /* Кликабельная плашка клиента на всю ширину с черной рамкой 2px */
     div[data-testid="stElementContainer"]:has(.row-marker) + div[data-testid="stElementContainer"] button {
         width: 100% !important;
         text-align: left !important;
@@ -157,7 +159,7 @@ st.markdown("""
         padding: 11px 15px !important;
         color: #111827 !important;
         font-weight: 500 !important;
-        font-size: 14px !important;
+        font-size: 14.5px !important;
         margin-bottom: 4px !important;
     }
     div[data-testid="stElementContainer"]:has(.row-marker) + div[data-testid="stElementContainer"] button p {
@@ -177,6 +179,27 @@ st.markdown("""
         background-color: #ECEFF3 !important;
     }
 
+    div[data-testid="stElementContainer"]:has(.call-btn-marker) + div[data-testid="stElementContainer"] button {
+        width: 100% !important;
+        background-color: #F7F4EB !important;
+        color: #1E293B !important;
+        border: 2px solid #1E293B !important;
+        border-radius: 8px !important;
+        padding: 7px 12px !important;
+        font-size: 14px !important;
+        font-weight: 500 !important;
+        justify-content: flex-end !important;
+        text-align: right !important;
+        margin-bottom: 4px !important;
+    }
+    div[data-testid="stElementContainer"]:has(.call-btn-marker) + div[data-testid="stElementContainer"] button:hover {
+        background-color: #EFE7D1 !important;
+    }
+    div[data-testid="stElementContainer"]:has(.call-btn-marker) + div[data-testid="stElementContainer"] button p {
+        text-align: right !important;
+        width: 100% !important;
+    }
+
     .edit-panel-box {
         border: 2px solid #1E293B;
         border-radius: 10px;
@@ -184,18 +207,10 @@ st.markdown("""
         background-color: #FFFFFF;
         margin-bottom: 14px;
     }
-    .next-calls-box {
-        background-color: #F7F4EB;
-        border: 2px solid #1E293B;
-        border-radius: 10px;
-        padding: 10px 14px;
-        font-size: 13.5px;
-        color: #111827;
-        line-height: 1.5;
-    }
     </style>
 """, unsafe_allow_html=True)
-
+# ==================== КОНЕЦ ЧАСТИ 2 ИЗ 5 ====================
+# ==================== НАЧАЛО ЧАСТИ 3 ИЗ 5 ====================
 ROW_MARKER_CLASS = {
     "Хороший / В работе": "row-green",
     "Надо позвонить": "row-yellow",
@@ -219,6 +234,8 @@ if "confirm_exit_id" not in st.session_state:
     st.session_state.confirm_exit_id = None
 if "saved_notice" not in st.session_state:
     st.session_state.saved_notice = ""
+if "jump_category" not in st.session_state:
+    st.session_state.jump_category = None
 
 conn, cursor = init_db()
 cursor.execute("""
@@ -229,8 +246,9 @@ ALL_ROWS = cursor.fetchall()
 
 today_dt = date.today()
 tomorrow_dt = today_dt + timedelta(days=1)
+now_ts = time.time()
+my_token = st.session_state.session_token
 
-# Собираем все запланированные звонки
 parsed_calls = []
 for r in ALL_ROWS:
     d_obj = parse_call_date(r[12])
@@ -238,13 +256,16 @@ for r in ALL_ROWS:
         parsed_calls.append((d_obj, r))
 parsed_calls.sort(key=lambda x: x[0])
 
-top_l, top_r = st.columns([2.2, 1.5])
+top_l, top_r = st.columns([2.1, 1.6])
 with top_l:
     st.title("❄️ ХОЛОДМАШ | Единая база клиентов")
 with top_r:
+    st.markdown("<div style='text-align:right; font-weight:700; font-size:15px; margin-bottom:6px; color:#1E293B;'>📅 Следующие звонки (нажмите, чтобы открыть):</div>", unsafe_allow_html=True)
     if parsed_calls:
-        lines_html = ["<b>📅 Следующие звонки:</b>"]
         for d_obj, r in parsed_calls[:5]:
+            c_id = r[0]
+            c_cat = r[11] if r[11] in CATEGORIES else "Другое"
+            c_st = r[10] if r[10] in STATUS_COLORS else "Непонятно / Новый"
             d_fmt = d_obj.strftime("%d.%m.%Y")
             if d_obj == today_dt:
                 when_tag = " (сегодня)"
@@ -256,16 +277,33 @@ with top_r:
                 when_tag = ""
             c_name = r[2] or r[3] or "Клиент"
             c_phone = r[4] or "без номера"
-            lines_html.append(f"• <b>{d_fmt}{when_tag}</b> — {c_name} (<code>{c_phone}</code>)")
-        st.markdown(f"<div class='next-calls-box'>{'<br>'.join(lines_html)}</div>", unsafe_allow_html=True)
-    else:
-        st.markdown("<div class='next-calls-box'><b>📅 Следующие звонки:</b><br>Запланированных звонков пока нет</div>", unsafe_allow_html=True)
 
-tab1, tab2, tab4 = st.tabs([
-    "➕ Внести нового клиента",
-    f"🔍 Поиск по направлениям ({len(ALL_ROWS)})",
-    "📥 Импорт из Excel"
-])
+            st.markdown("<span class='call-btn-marker'></span>", unsafe_allow_html=True)
+            if st.button(f"📞 {d_fmt}{when_tag} — {c_name} ({c_phone})", key=f"top_call_{c_id}", use_container_width=True):
+                cursor.execute("UPDATE contacts SET locked_by='', locked_at=0 WHERE locked_by=?", (my_token,))
+                cursor.execute("UPDATE contacts SET locked_by=?, locked_at=? WHERE id=?", (my_token, now_ts, c_id))
+                conn.commit()
+                st.session_state.editing_id = c_id
+                st.session_state.confirm_exit_id = None
+                st.session_state.active_status_filter = None
+                st.session_state.jump_category = c_cat
+                st.session_state[f"draft_st_{c_id}"] = c_st
+                st.rerun()
+    else:
+        st.markdown("<div style='text-align:right; color:#64748B; font-size:14px;'>Запланированных звонков пока нет</div>", unsafe_allow_html=True)
+
+if st.session_state.jump_category:
+    tab2, tab1, tab4 = st.tabs([
+        f"🔍 Поиск по направлениям ({len(ALL_ROWS)})",
+        "➕ Внести нового клиента",
+        "📥 Импорт из Excel"
+    ])
+else:
+    tab1, tab2, tab4 = st.tabs([
+        "➕ Внести нового клиента",
+        f"🔍 Поиск по направлениям ({len(ALL_ROWS)})",
+        "📥 Импорт из Excel"
+    ])
 
 with tab1:
     st.subheader("Форма добавления")
@@ -306,8 +344,8 @@ with tab1:
             conn.commit()
             st.success(f"✔️ Клиент '{fio or phone}' успешно добавлен!")
             st.rerun()
-# ==================== КОНЕЦ ЧАСТИ 2 ИЗ 4 ====================
-# ==================== НАЧАЛО ЧАСТИ 3 ИЗ 4 ====================
+# ==================== КОНЕЦ ЧАСТИ 3 ИЗ 5 ====================
+# ==================== НАЧАЛО ЧАСТИ 4 ИЗ 5 ====================
 with tab2:
     if st.session_state.saved_notice:
         st.success(st.session_state.saved_notice)
@@ -327,15 +365,20 @@ with tab2:
                 st.session_state.active_status_filter = None if is_active else st_name
                 st.rerun()
 
-    sub_tabs = st.tabs([f"📦 {cat}" for cat in CATEGORIES])
+    ordered_cats = list(CATEGORIES)
+    if st.session_state.jump_category in ordered_cats:
+        j_cat = st.session_state.jump_category
+        ordered_cats.remove(j_cat)
+        ordered_cats.insert(0, j_cat)
+        st.session_state.jump_category = None
+
+    sub_tabs = st.tabs([f"📦 {cat}" for cat in ordered_cats])
 
     q_lower = search.lower().strip()
     q_phone = normalize_phone(search)
     active_flt = st.session_state.active_status_filter
-    now_ts = time.time()
-    my_token = st.session_state.session_token
 
-    for i, cat in enumerate(CATEGORIES):
+    for i, cat in enumerate(ordered_cats):
         with sub_tabs[i]:
             records = []
             for r in ALL_ROWS:
@@ -381,7 +424,6 @@ with tab2:
 
                     row_label = f"{prefix_icon}{fio_v or 'Без имени'} | {comp_v or '-'} | 📞 {phone_v or '-'} ({city_v or '-'}) | ТКП: {tkp_v or '-'}{call_tag}{desc_tag}"
 
-                    # Вся плашка клиента — это одна большая кнопка на всю ширину
                     st.markdown(f"<span class='row-marker {r_cls}'></span>", unsafe_allow_html=True)
                     row_clicked = st.button(row_label, key=f"row_btn_{rec_id}", disabled=is_locked_by_other, use_container_width=True)
 
@@ -394,8 +436,8 @@ with tab2:
                             st.session_state.confirm_exit_id = None
                             st.session_state[f"draft_st_{rec_id}"] = r_st
                             st.rerun()
-# ==================== КОНЕЦ ЧАСТИ 3 ИЗ 4 ====================
-# ==================== НАЧАЛО ЧАСТИ 4 ИЗ 4 ====================
+# ==================== КОНЕЦ ЧАСТИ 4 ИЗ 5 ====================
+# ==================== НАЧАЛО ЧАСТИ 5 ИЗ 5 ====================
                     if st.session_state.editing_id == rec_id and not is_locked_by_other:
                         cursor.execute("UPDATE contacts SET locked_at=? WHERE id=? AND locked_by=?", (now_ts, rec_id, my_token))
                         conn.commit()
@@ -551,5 +593,4 @@ with tab4:
             st.rerun()
 
 conn.close()
-# ==================== КОНЕЦ ЧАСТИ 4 ИЗ 4 ====================
-
+# ==================== КОНЕЦ ЧАСТИ 5 ИЗ 5 ====================
