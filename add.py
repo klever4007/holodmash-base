@@ -182,6 +182,9 @@ st.markdown("""
     .stButton>button:hover { background-color: #003D82 !important; }
 
     /* Цветные кнопки фильтра в одну линию */
+    div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) div[data-testid="stElementContainer"]:has(.filter-row-marker) {
+        display: none !important;
+    }
     div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) button {
         width: 100% !important;
         border-radius: 8px !important;
@@ -189,6 +192,7 @@ st.markdown("""
         font-weight: 700 !important;
         color: #1E293B !important;
         border: 1.5px solid #CBD5E1 !important;
+        margin-top: 0 !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.filter-row-marker) > div:nth-child(1) button {
         background-color: #DCFCE7 !important;
@@ -262,7 +266,6 @@ conn, cursor = init_db()
 cursor.execute("SELECT id, created_at, fio, company, phone, email, city, tkp, need, notes, status_color, category, call_date, image_url FROM contacts ORDER BY id DESC")
 ALL_ROWS = cursor.fetchall()
 
-# Сортируем ближайшие запланированные звонки
 upcoming_calls = sorted(
     [r for r in ALL_ROWS if r[12] and r[10] != "Плохой / Отказ"],
     key=lambda x: x[12]
@@ -331,6 +334,7 @@ with tab1:
             st.success(f"✔️ Клиент '{fio or phone}' успешно добавлен в направление '{category}'!")
             st.rerun()
 # ==================== КОНЕЦ ЧАСТИ 2 ИЗ 4 ====================
+
 # ==================== НАЧАЛО ЧАСТИ 3 ИЗ 4 ====================
 with tab2:
     search = st.text_input("🔎 Быстрый поиск (ФИО, тел +7/8/-, Город, Компания, кВт)")
