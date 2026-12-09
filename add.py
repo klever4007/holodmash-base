@@ -94,7 +94,16 @@ def export_to_excel_bytes(df):
 # ==================== КОНЕЦ ЧАСТИ 1 ИЗ 5 ====================
 
 # ==================== НАЧАЛО ЧАСТИ 2 ИЗ 7 ====================
-st.set_page_config(page_title="ХОЛОДМАШ | База клиентов", page_icon="❄️", layout="wide")
+FAVICON_SVG = (
+    "data:image/svg+xml,"
+    "%3Csvg xmlns='http://w3.org' viewBox='0 0 64 64'%3E"
+    "%3Crect width='64' height='64' rx='14' fill='%23273870'/%3E"
+    "%3Cpath d='M8 48 L22 32 L29 39 L44 16 L56 48 Z' fill='%23FFFFFF'/%3E"
+    "%3Cpath d='M15 48 L22 39 L29 45 L35 38 L44 27 L51 48 Z' fill='%23273870'/%3E"
+    "%3C/svg%3E"
+)
+
+st.set_page_config(page_title="НПО • Холодмаш | База клиентов", page_icon=FAVICON_SVG, layout="wide")
 
 st.markdown("""
     <style>
@@ -309,6 +318,7 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 # ==================== КОНЕЦ ЧАСТИ 2 ИЗ 7 ====================
+
 
 # ==================== НАЧАЛО ЧАСТИ 3 ИЗ 7 ====================
 ROW_MARKER_CLASS = {
