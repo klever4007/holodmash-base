@@ -310,7 +310,6 @@ st.markdown("""
 """, unsafe_allow_html=True)
 # ==================== КОНЕЦ ЧАСТИ 2 ИЗ 7 ====================
 
-
 # ==================== НАЧАЛО ЧАСТИ 3 ИЗ 7 ====================
 ROW_MARKER_CLASS = {
     "Хороший / В работе": "row-green",
@@ -364,17 +363,16 @@ parsed_calls.sort(key=lambda x: x[0])
 top_l, top_r = st.columns([2.1, 1.6])
 with top_l:
     st.markdown("""
-        <div style="display:flex; align-items:center; gap:14px; padding:4px 0 8px 0;">
-            <svg width="52" height="52" viewBox="0 0 64 64" fill="none" xmlns="http://w3.org">
-                <rect width="64" height="64" rx="14" fill="#2B547E"/>
-                <rect x="3" y="3" width="58" height="58" rx="11" stroke="#93C5FD" stroke-width="1.5" stroke-opacity="0.5"/>
-                <path d="M32 12V52M14.7 22L49.3 42M49.3 22L14.7 42" stroke="#E0F2FE" stroke-width="3.2" stroke-linecap="round"/>
-                <path d="M27 16L32 21L37 16M27 48L32 43L37 48M17 27L23 26L21 20M47 37L41 38L43 44M43 20L41 26L47 27M21 44L23 38L17 37" stroke="#7DD3FC" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-                <circle cx="32" cy="32" r="5" fill="#2B547E" stroke="#FFFFFF" stroke-width="2.5"/>
+        <div style="display:inline-flex; flex-direction:column; background:#273870; padding:12px 22px 11px 22px; border-radius:12px; box-shadow:0 2px 8px rgba(39,56,112,0.18); margin-bottom:6px;">
+            <svg width="265" height="58" viewBox="0 0 320 70" fill="none" xmlns="http://w3.org">
+                <path d="M122 62 L152 34 L164 46 L208 6 L246 42 L256 32 L286 62 Z" fill="#FFFFFF"/>
+                <path d="M134 62 L152 44 L164 56 L176 45 L186 55 L208 24 L224 44 L234 36 L246 50 L256 41 L274 62 Z" fill="#273870"/>
             </svg>
-            <div>
-                <div style="font-size:26px; font-weight:800; color:#1E293B; line-height:1.15; letter-spacing:-0.3px;">ХОЛОДМАШ</div>
-                <div style="font-size:14px; font-weight:500; color:#64748B; margin-top:2px;">Единая CRM-база клиентов • г. Ижевск</div>
+            <div style="color:#FFFFFF; font-size:25px; font-weight:800; letter-spacing:0.3px; line-height:1.1; margin-top:-4px; text-align:center;">
+                НПО • Холодмаш •
+            </div>
+            <div style="color:#E2E8F0; font-size:11.5px; font-weight:500; letter-spacing:0.2px; margin-top:4px; text-align:center;">
+                спиральные транспортеры и холодные машины
             </div>
         </div>
     """, unsafe_allow_html=True)
@@ -469,10 +467,6 @@ with tab1:
                     st.session_state.saved_notice = f"✔️ Клиент «{fio or phone}» добавлен в раздел «{category}»!"
                     st.rerun()
 # ==================== КОНЕЦ ЧАСТИ 3 ИЗ 7 ====================
-
-
-
-
 # ==================== НАЧАЛО ЧАСТИ 4 ИЗ 5 ====================
 with tab2:
     if st.session_state.saved_notice:
