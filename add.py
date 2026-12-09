@@ -93,7 +93,7 @@ def export_to_excel_bytes(df):
     return output.getvalue()
 # ==================== КОНЕЦ ЧАСТИ 1 ИЗ 5 ====================
 
-# ==================== НАЧАЛО ЧАСТИ 2 ИЗ 6 ====================
+# ==================== НАЧАЛО ЧАСТИ 2 из 7 ====================
 st.set_page_config(page_title="ХОЛОДМАШ | База клиентов", page_icon="❄️", layout="wide")
 
 st.markdown("""
@@ -103,10 +103,14 @@ st.markdown("""
         box-sizing: border-box !important;
     }
 
+    /* Делаем верхнюю полосу Streamlit прозрачной и даем нормальный отступ сверху, чтобы шапка не резалась */
+    header[data-testid="stHeader"] {
+        background: transparent !important;
+    }
     .block-container {
         max-width: 1180px !important;
         margin: 0 auto !important;
-        padding-top: 1.5rem !important;
+        padding-top: 3.2rem !important;
         padding-bottom: 2.5rem !important;
         padding-left: 1.5rem !important;
         padding-right: 1.5rem !important;
@@ -129,7 +133,7 @@ st.markdown("""
         font-size: 14.5px !important;
     }
 
-    /* Обычные кнопки (Сохранить, Удалить и др.) — строгий матовый синий */
+    /* Обычные кнопки — строгий матовый синий */
     .stButton>button {
         background-color: #2B547E !important;
         color: #FFFFFF !important;
@@ -151,7 +155,7 @@ st.markdown("""
         display: none !important;
     }
 
-    /* Красим ТОЛЬКО ту строку кнопок, в первой колонке которой лежит .filter-row-marker */
+    /* 4 матовые кнопки фильтра/статуса */
     div[data-testid="stHorizontalBlock"]:has(> div:first-child .filter-row-marker) button {
         width: 100% !important;
         border-radius: 10px !important;
@@ -257,19 +261,9 @@ st.markdown("""
         margin: 0 !important;
     }
 
-    .edit-panel-box {
-        border: 1.5px solid #CBD5E1;
-        border-radius: 12px;
-        padding: 18px 20px;
-        background-color: #F8FAFC;
-        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
-        margin-top: 4px;
-        margin-bottom: 16px;
-    }
-
     @media (max-width: 768px) {
         .block-container {
-            padding-top: 1rem !important;
+            padding-top: 2.5rem !important;
             padding-left: 0.65rem !important;
             padding-right: 0.65rem !important;
         }
@@ -292,11 +286,11 @@ st.markdown("""
             text-align: left !important;
             justify-content: flex-start !important;
         }
-        .edit-panel-box { padding: 12px !important; }
     }
     </style>
 """, unsafe_allow_html=True)
-# ==================== КОНЕЦ ЧАСТИ 2 ИЗ 6 ====================
+# ==================== КОНЕЦ ЧАСТИ 2 ИЗ 7 ====================
+
 
 
 # ==================== НАЧАЛО ЧАСТИ 3 ИЗ 6 ====================
